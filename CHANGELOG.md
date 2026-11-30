@@ -7,6 +7,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.104.2] - 2026-11-27
+
+### Fixed
+
+- **MCP protocol revision negotiation (#1020).** A client offering 2025-06-18 or 2025-11-25 was answered with 2025-03-26, and n8n clients were always answered with 2024-11-05. The server replaced the SDK's initialize handler with its own, which used a hand-maintained revision list. The SDK now negotiates: a client gets the revision it requests when the SDK supports it (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, 2024-10-07), otherwise the latest one.
+  - n8n clients are no longer pinned to 2024-11-05. n8n's MCP Client nodes accept 2025-11-25, and older clients that request an older revision still get it. The n8n-specific tool descriptions are unchanged.
+  - The initialize response now includes the server icons and website URL declared on the server.
+  - The client's info and capabilities are recorded by the SDK again, so `getClientCapabilities()` reflects the client. Elicitation depends on it.
+  - The deprecated fixed HTTP server (`USE_FIXED_HTTP=true`) applies the same rule. The N8N_MODE `GET /mcp` info endpoint reports the latest revision.
+  - Both HTTP servers now list `MCP-Protocol-Version` in `Access-Control-Allow-Headers`. Clients on 2025-06-18 or newer send that header on every request after initialize, so a browser client on another origin failed the CORS preflight.
+  - The `test:protocol-negotiation` script is removed; unit tests cover negotiation.
+
+## [2.104.1] - 2026-11-26
+
+### Changed
+
+- **Dependency updates (Dependabot, folded into one release).**
+  - MCP SDK: @modelcontextprotocol/sdk 1.30.0 → 1.32.2, the latest v1.x release. Server-side changes are type fixes and opt-in options left off; the supported protocol revisions are unchanged. The Dockerfile builder stage and the dependency-check workflow pin the same version.
+  - Runtime: sql.js 1.13 → 1.17 (the database fallback when better-sqlite3 cannot load), plus transitive patch and minor updates from the production group, including hono, jose and follow-redirects.
+  - Docker images: base image node 22.23.4-alpine → 22.23.5-alpine.
+  - Development: axios 1.21.1, fast-check 4.11.0, secretlint and its recommended preset 9.3.4 → 13.1.0, rollup platform binaries 4.68.8.
+  - Test runner: vitest, @vitest/coverage-v8 and @vitest/ui 3.2.6 → 5.1.2, with vite 8.4.0 added as the peer dependency vitest 5 requires. @vitest/runner is removed; vitest 5 bundles it and the package is deprecated. Test changes:
+    - Mocks that code under test calls with `new` now use `function` implementations, since vitest 4 no longer lets arrow functions act as constructors.
+    - Test options moved from the third argument to the second.
+    - The `getN8nApiConfig` overrides in the trigger handler tests are now one-shot, because `vi.clearAllMocks()` no longer resets implementations.
+    - The pool settings in both vitest configs use `maxWorkers`.
+    - `.claude/` worktrees are excluded from test discovery.
+  - ui-apps: vitest and @vitest/coverage-v8 4.1.11 → 5.1.2, @playwright/test 1.65.1, @axe-core/playwright 4.14.0, @vitejs/plugin-react 6.3.0, vite 8.4.0.
+  - CI: actions/setup-node v7.1.0, actions/github-script v9.0.0, ossf/scorecard-action v2.6.0, github/gh-aw-actions/setup v1.3.1.
+- **Updates not taken:**
+  - TypeScript 7: it removes `moduleResolution: node10` and `baseUrl`, which the build uses.
+  - @modelcontextprotocol/ext-apps 2: it requires the v2 MCP SDK packages.
+
+## [2.104.0] - 2026-11-25
+
+### Changed
+
+- **Updated n8n to 2.49.6.** n8n-nodes-base, @n8n/n8n-nodes-langchain and n8n-core → 2.49.6, n8n-workflow → 2.49.4 (from 2.46.x; n8n 2.49.6 is the npm `stable` release, 2.50.1 is `beta`). Rebuilt the node database: 3,815 nodes (842 core: 708 from n8n-nodes-base, 134 from @n8n/n8n-nodes-langchain; 2,973 community, 2,505 verified). `node_versions` has 746 rows (674 before). The community node refresh saved 131 node rows from 62 npm packages and removed 1 row its package no longer declares. 2,951 of 2,973 community nodes have an AI summary; 14 come from packages without a README. The database is 81.9 MiB.
+- **Public API contract checked against 2.49.6.** No request or response changes on the endpoints n8n-mcp calls, and no workflow settings drift. Every operation now documents a 429 response with `Retry-After` and `X-RateLimit-*` headers (rate limits are configurable with the new `/settings/rate-limits`); n8n-mcp already maps 429 to `RATE_LIMIT_ERROR` with the retry delay. New routes not used by n8n-mcp: `/agents` (create, list, get, delete) and two promotion routes.
+
+### Added
+
+- **`n8n_manage_agents` action `archive`.** n8n 2.49 replaced the instance MCP tool `delete_agent` with `archive_agent`: an archived agent is unpublished and hidden, and can be restored in n8n. The `archive` action calls it. `delete` still calls `delete_agent` on older instances; on an instance that has only `archive_agent`, its `OFFICIAL_MCP_TOOL_UNAVAILABLE` error now names the `archive` action. `DISABLED_TOOL_OPERATIONS` treats `archive` as a write operation, and a rule that disables `n8n_manage_agents:delete` now also disables `archive`, so existing policies keep blocking agent removal on n8n 2.49.
+
+### Fixed
+
+- **`DISABLED_TOOL_OPERATIONS` entries named after `Object.prototype` members no longer break policy parsing.** A tool name such as `constructor` passed the tool-name check and then failed with a TypeError, which stopped tool listing and dispatch for every tool. Tool-name lookups now read only the policy tables' own entries, so such an entry is reported as an unknown tool.
+
+## [2.103.2] - 2026-11-18
+
+### Fixed
+
+- **`n8n_manage_variables` delete of an unknown id reports `NOT_FOUND`.** n8n answers it with 403 "You are not allowed to delete this variable", and the tool added its license and key-scope hint, which sent callers to check settings that were fine. On a 403 from delete the tool now looks the id up and returns `NOT_FOUND` when no variable visible to the API key has it. A 403 for an existing variable, or a lookup that fails or stops at the page cap, keeps the original error and hint.
+- **`n8n_manage_variables` input errors name the field and the rule.** The error was the bare "Invalid input", with the reason only in `details`, which some MCP clients do not show. It now reads, for example, "Invalid input - key: key may contain only letters, digits and underscores, and must not start with a digit". `details` is unchanged.
+
+## [2.103.1] - 2026-11-17
+
+### Changed
+
+- **Bundled skills pack synced to n8n-skills v1.38.0** (from v1.34.0). The pack now documents `n8n_manage_variables`: the tools-expert skill gains a Variables section and a WORKFLOW_GUIDE entry covering the five actions, global and project scopes, `clearValue`, the license requirement, `DISABLE_ENTERPRISE_TOOLS` and the `INCOMPLETE_SEARCH` error; the router and workflow-patterns skills point to it; and the expression-syntax skill gains a `$vars` section. The pack and the `n8n_manage_variables` tool documentation now state that a project variable is visible only to workflows in that project. The sync also brings in the n8n-skills releases since v1.34.0: the per-call `instance` argument in the multi-instance skill (v1.36.0) and native-first node selection across the pack (v1.37.0), which adds `n8n-node-configuration/NATIVE_NODES.md` and `n8n-self-hosting/TASK_RUNNERS.md` and the Python Code skill rewritten for native Python on n8n 2.x (the Pyodide runtime it described was removed in n8n 2.0; `DATA_ACCESS.md`, `ERROR_PATTERNS.md` and `STANDARD_LIBRARY.md` are gone).
+
+## [2.103.0] - 2026-11-17
+
+### Added
+
+- **`n8n_manage_variables` tool.** Manages n8n instance variables, the values workflows read as `{{ $vars.KEY }}`. Actions: `list`, `get`, `create`, `update`, `delete`, for global or project-scoped variables. n8n has no route that reads one variable and its create and update routes return no body, so `get` filters the list, `create` reads the list once more to return the new ID, and `update` fills an omitted key or value from the current variable (n8n's update replaces the whole variable). An empty `value` on update counts as omitted, because some MCP clients send empty strings for unset fields; `clearValue: true` empties a value. Variables need an n8n license that includes them; on other instances every action returns 403 with a hint. `create`, `update` and `delete` can be disabled with `DISABLED_TOOL_OPERATIONS`. `get`, the post-create lookup and partial updates stop paging once they find a variable named by ID, or by key within one scope; a key search across all scopes that reaches the 10,000-variable cap fails with `INCOMPLETE_SEARCH` instead of picking one match.
+- **`DISABLE_ENTERPRISE_TOOLS` environment variable.** Set it to `true` to remove the tools whose every action needs a paid n8n license feature, for deployments whose instances run the free Community edition. It currently covers `n8n_manage_variables` and combines with `DISABLED_TOOLS`.
+
+### Fixed
+
+- **Variable methods in the n8n API client.** `updateVariable` sent `PATCH`, which n8n does not route; it now sends `PUT` with the required key and value. `getVariables`, which returned an empty list on any error (including a missing license), is replaced by `listVariables`, which passes the pagination and filter parameters through and reports errors. A list body that is not `{data: []}` or an array (for example an HTML page from a proxy) now fails instead of reading as an empty list. Neither method was used by any tool before this release.
+- **Debug request logs no longer include variable values.** Request bodies sent to `/variables` are redacted, as bodies sent to `/credentials` already were.
+
 ## [2.102.0] - 2026-11-09
 
 ### Changed

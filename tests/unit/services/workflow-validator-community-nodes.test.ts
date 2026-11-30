@@ -3,11 +3,9 @@ import { WorkflowValidator } from '@/services/workflow-validator';
 
 // Mock logger to prevent console output
 vi.mock('@/utils/logger', () => ({
-  Logger: vi.fn().mockImplementation(() => ({
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn()
-  }))
+  Logger: vi.fn().mockImplementation(function () {
+    return { error: vi.fn(), warn: vi.fn(), info: vi.fn() };
+  })
 }));
 
 describe('WorkflowValidator - Community Node Handling', () => {

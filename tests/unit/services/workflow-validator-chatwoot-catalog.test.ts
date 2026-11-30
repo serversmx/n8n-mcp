@@ -4,7 +4,7 @@ import { EnhancedConfigValidator } from '@/services/enhanced-config-validator';
 import { CHATWOOT_CATALOG_NODES, CHATWOOT_NODE_TYPES } from '@/integrations/chatwoot/chatwoot-node-catalog';
 
 vi.mock('@/utils/logger', () => ({
-  Logger: vi.fn().mockImplementation(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() })),
+  Logger: vi.fn().mockImplementation(function () { return { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }; }),
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
