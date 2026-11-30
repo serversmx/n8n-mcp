@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi, MockedFunction } from 'vitest';
 import type { Request, Response, NextFunction } from 'express';
 import { SingleSessionHTTPServer } from '../../src/http-server-single-session';
+import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/sdk/types.js';
 
 // Mock dependencies
 vi.mock('../../src/utils/logger', () => ({
@@ -15,13 +16,13 @@ vi.mock('../../src/utils/logger', () => ({
 vi.mock('dotenv');
 
 vi.mock('../../src/mcp/server', () => ({
-  N8NDocumentationMCPServer: vi.fn().mockImplementation(() => ({
+  N8NDocumentationMCPServer: vi.fn().mockImplementation(function () { return ({
     connect: vi.fn().mockResolvedValue(undefined)
-  }))
+  }); })
 }));
 
 vi.mock('@modelcontextprotocol/sdk/server/streamableHttp.js', () => ({
-  StreamableHTTPServerTransport: vi.fn().mockImplementation(() => ({
+  StreamableHTTPServerTransport: vi.fn().mockImplementation(function () { return ({
     handleRequest: vi.fn().mockImplementation(async (req: any, res: any) => {
       // Simulate successful MCP response
       if (process.env.N8N_MODE === 'true') {
@@ -34,7 +35,7 @@ vi.mock('@modelcontextprotocol/sdk/server/streamableHttp.js', () => ({
       });
     }),
     close: vi.fn().mockResolvedValue(undefined)
-  }))
+  }); })
 }));
 
 // Create a mock console manager instance
@@ -45,7 +46,7 @@ const mockConsoleManager = {
 };
 
 vi.mock('../../src/utils/console-manager', () => ({
-  ConsoleManager: vi.fn(() => mockConsoleManager)
+  ConsoleManager: vi.fn(function () { return mockConsoleManager; })
 }));
 
 vi.mock('../../src/utils/url-detector', () => ({
@@ -274,7 +275,7 @@ describe('HTTP Server n8n Mode', () => {
 
       // When N8N_MODE is true, should return protocol version and server info
       expect(res.json).toHaveBeenCalledWith({
-        protocolVersion: '2024-11-05',
+        protocolVersion: LATEST_PROTOCOL_VERSION,
         serverInfo: {
           name: 'n8n-mcp',
           version: '2.8.1',
@@ -558,7 +559,7 @@ describe('HTTP Server n8n Mode', () => {
         // Only exactly 'true' should enable n8n mode
         if (value === 'true') {
           expect(res.json).toHaveBeenCalledWith({
-            protocolVersion: '2024-11-05',
+            protocolVersion: LATEST_PROTOCOL_VERSION,
             serverInfo: {
               name: 'n8n-mcp',
               version: '2.8.1',
@@ -602,6 +603,8 @@ describe('HTTP Server n8n Mode', () => {
             expect(headerMap.has('Access-Control-Allow-Methods')).toBe(true);
             expect(headerMap.has('Access-Control-Allow-Headers')).toBe(true);
             expect(headerMap.get('Access-Control-Allow-Methods')).toBe('POST, GET, DELETE, OPTIONS');
+            // Clients on 2025-06-18 or newer send MCP-Protocol-Version on every request after initialize.
+            expect(headerMap.get('Access-Control-Allow-Headers')).toContain('MCP-Protocol-Version');
             break;
           }
         }

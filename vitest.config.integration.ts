@@ -17,15 +17,8 @@ export default mergeConfig(
       include: ['tests/integration/**/*.test.ts'],
       // Integration tests might need more time
       testTimeout: 30000,
-      // Specific pool options for integration tests
-      // Must use 'forks' to match base config pool setting
-      poolOptions: {
-        forks: {
-          // Run integration tests sequentially by default
-          singleFork: true,
-          maxForks: 1
-        }
-      },
+      // Run integration test files one at a time
+      maxWorkers: 1,
       // Disable coverage for integration tests or set lower thresholds
       coverage: {
         enabled: false

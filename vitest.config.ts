@@ -4,8 +4,9 @@ import path from 'path';
 export default defineConfig({
   test: {
     globals: true,
-    // UI has its own DOM and browser configuration.
-    exclude: [...configDefaults.exclude, 'ui-apps/**'],
+    // UI has its own DOM and browser configuration. Agent worktrees under
+    // .claude/ hold stale copies of the test suite.
+    exclude: [...configDefaults.exclude, 'ui-apps/**', '.claude/**'],
     environment: 'node',
     // Only include global-setup.ts, remove msw-setup.ts from global setup
     setupFiles: ['./tests/setup/global-setup.ts'],
@@ -26,22 +27,10 @@ export default defineConfig({
       N8N_MCP_TELEMETRY_DISABLED: 'true'
     },
     // Test execution settings
-    // Using 'forks' pool instead of 'threads' to avoid Node.js crashes on
-    // Node 25.x when native addons (better-sqlite3) are loaded in worker_threads.
-    // The 'forks' pool runs each worker as a subprocess, which isolates native
-    // module loading and prevents dyld/libuv crashes on macOS with Node 25+.
+    // Forks isolate native SQLite loading on macOS; preserve upstream's 4 MB worker stack.
     pool: 'forks',
-    poolOptions: {
-      forks: {
-        singleFork: process.env.TEST_PARALLEL !== 'true',
-        maxForks: parseInt(process.env.TEST_MAX_WORKERS || '4', 10),
-        minForks: 1,
-        // A forked worker runs on the process main thread with V8's default ~1 MB stack, while upstream's
-        // 'threads' pool gives each worker ~4 MB. Match it so deep-nesting tests (e.g. the WorkflowSanitizer
-        // 3000-level chain) behave as upstream; 4 MB stays well inside the 8 MB main-thread stack on Linux/macOS.
-        execArgv: ['--stack-size=4096']
-      }
-    },
+    execArgv: ['--stack-size=4096'],
+    maxWorkers: process.env.TEST_PARALLEL === 'true' ? parseInt(process.env.TEST_MAX_WORKERS || '4', 10) : 1,
     // No retries - flaky tests should be fixed, not masked
     retry: 0,
     // Test reporter - reduce reporters in CI to prevent hanging
@@ -72,8 +61,7 @@ export default defineConfig({
         branches: 70,
         statements: 75
       },
-      // Add coverage-specific settings to prevent hanging
-      all: false, // Don't collect coverage for untested files
+      // Coverage is collected only for files a test loads (no coverage.include).
       skipFull: true // Skip files with 100% coverage
     },
     // Test isolation

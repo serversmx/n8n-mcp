@@ -33,7 +33,8 @@ describe('core-node completeness check', () => {
       'nodes-base.executeWorkflow',
       'nodes-base.respondToWebhook',
       'nodes-base.scheduleTrigger',
-      'nodes-base.manualTrigger'
+      'nodes-base.manualTrigger',
+      'nodes-langchain.agent'
     ];
     for (const nodeType of required) {
       expect(CANONICAL_CORE_NODES).toContain(nodeType);
@@ -48,6 +49,10 @@ describe('core-node completeness check', () => {
   it('reports a single missing core node', () => {
     const lookup = lookupMissing('nodes-base.extractFromFile');
     expect(findMissingCoreNodes(lookup)).toEqual(['nodes-base.extractFromFile']);
+  });
+
+  it('rejects a rebuild that silently dropped the AI Agent', () => {
+    expect(() => assertCoreNodesPresent(lookupMissing('nodes-langchain.agent'))).toThrow(/nodes-langchain\.agent/);
   });
 
   it('throws listing every missing core node', () => {

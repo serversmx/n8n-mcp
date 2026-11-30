@@ -23,7 +23,9 @@ export const CANONICAL_CORE_NODES: readonly string[] = [
   'nodes-base.set',
   'nodes-base.splitInBatches',
   'nodes-base.switch',
-  'nodes-base.webhook'
+  'nodes-base.webhook',
+  // Agent loads native SQLite transitively; a skipped install script can silently drop it.
+  'nodes-langchain.agent'
 ];
 
 export interface CoreNodeLookup {
