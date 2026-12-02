@@ -8,11 +8,14 @@
  * longer lists, so it skips every package. This resolves them from the registry instead: for n8n@latest X.Y.Z it
  * picks the highest published X.Y.* of each sub-package (they do not publish every patch).
  *
- *   node scripts/sync-n8n-catalog.js [--check] [--include-patches] [--n8n <X.Y.Z>] [--root <dir>]
+ *   node scripts/sync-n8n-catalog.js [--check] [--include-patches] [--allow-major] [--n8n <X.Y.Z>] [--root <dir>]
  *
  * Rewrites package.json, the Dockerfile's n8n-workflow pin and the README badge under --root (default: repo root).
  * Exit codes: 0 update written (or available with --check), 10 nothing to do, 2 refused (major change or
  * downgrade), 1 error. With GITHUB_OUTPUT set it also exports `n8n_version` and `catalog_version`.
+ *
+ * A major change (e.g. 2.x -> 3.x) is refused unless --allow-major is passed, so it is always a deliberate step
+ * (use it with --n8n when the `n8n` package itself is not published for the new major but its sub-packages are).
  *
  * A patch-only difference (same X.Y) is ignored unless --include-patches: data/nodes.db is ~70 MB and every
  * resync adds a copy of it to the git history.
@@ -26,11 +29,12 @@ const PACKAGES = ['n8n-nodes-base', 'n8n-core', '@n8n/n8n-nodes-langchain', 'n8n
 const BASE_PACKAGE = 'n8n-nodes-base';
 
 function parseArgs(argv) {
-  const opts = { check: false, includePatches: false, n8n: null, root: path.join(__dirname, '..') };
+  const opts = { check: false, includePatches: false, allowMajor: false, n8n: null, root: path.join(__dirname, '..') };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--check') opts.check = true;
     else if (arg === '--include-patches') opts.includePatches = true;
+    else if (arg === '--allow-major') opts.allowMajor = true;
     else if (arg === '--n8n') opts.n8n = argv[++i];
     else if (arg === '--root') opts.root = path.resolve(argv[++i]);
     else throw new Error(`Unknown argument: ${arg}`);
@@ -99,8 +103,8 @@ function main() {
   const [major, minor] = n8nParsed;
 
   const currentBase = parseVersion(current[BASE_PACKAGE]);
-  if (currentBase[0] !== major) {
-    console.error(`n8n ${n8nVersion} is a different major than the catalog (${current[BASE_PACKAGE]}); review it by hand.`);
+  if (currentBase[0] !== major && !opts.allowMajor) {
+    console.error(`n8n ${n8nVersion} is a different major than the catalog (${current[BASE_PACKAGE]}); review it by hand (or pass --allow-major).`);
     return 2;
   }
 

@@ -9,6 +9,19 @@ Versioning: `v<upstream-version>-chatwoot.<n>` where:
 - `<upstream-version>` is the n8n-mcp version we synced from (e.g., `2.51.1`)
 - `<n>` is the iteration number for fork-specific changes on that base
 
+## [Unreleased] - n8n 3.4 catalog
+
+### Changed
+
+- **Catalog moved to n8n 3.x:** n8n-nodes-base, n8n-core, @n8n/n8n-nodes-langchain and n8n-workflow are now 3.4.1. That is the
+  highest published sub-package release; the `n8n` 3.x package itself is not on npm, but production runs the n8n 3.4.2 image.
+  `data/nodes.db` was rebuilt (3,117 nodes, with Chatwoot 0.9.0 and Evolution API 0.1.0 re-registered, plus 2,352 templates).
+  n8n 3.x removed 37 core nodes, such as `function`, `functionItem`, `nodes-base.openAi`, `cron`, `interval` and the langchain
+  `code` node, and added 4.
+- `scripts/sync-n8n-catalog.js`: new `--allow-major` opt-in, so the 2.x → 3.x jump is a deliberate step. Without it a
+  major change is still refused (exit 2).
+- `TYPE_STRUCTURES` drops `button`, which `NodePropertyTypes` no longer has in n8n-workflow 3.x. Tests that relied on removed
+  nodes were adapted.
 ## [Unreleased] - Bundled skills tool
 
 ### Added

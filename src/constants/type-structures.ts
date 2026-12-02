@@ -540,21 +540,7 @@ export const TYPE_STRUCTURES: Record<NodePropertyTypes, TypeStructure> = {
 		],
 	},
 
-	button: {
-		type: 'special',
-		jsType: 'string',
-		description: 'Clickable button that triggers an action',
-		example: '',
-		validation: {
-			allowEmpty: true,
-			allowExpressions: false,
-		},
-		notes: [
-			'Triggers action when clicked',
-			'Does not store a value',
-			'Action defined in routing property',
-		],
-	},
+	// 'button' was dropped from NodePropertyTypes in n8n-workflow 3.x, so it has no entry here.
 
 	callout: {
 		type: 'special',
