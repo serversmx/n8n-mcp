@@ -70,6 +70,17 @@ function highestInMinor(pkg, major, minor) {
   return matching.length ? matching[matching.length - 1].v : null;
 }
 
+/** Highest stable `major.*.*` published for a package, or null. */
+function highestInMajor(pkg, major) {
+  const raw = npmView(pkg, 'versions');
+  const versions = Array.isArray(raw) ? raw : [raw];
+  const matching = versions
+    .map((v) => ({ v, p: parseVersion(v) }))
+    .filter((x) => x.p && x.p[0] === major)
+    .sort((a, b) => compare(a.p, b.p));
+  return matching.length ? matching[matching.length - 1].v : null;
+}
+
 function currentPins(packageJsonText) {
   const pins = {};
   for (const pkg of PACKAGES) {
@@ -97,12 +108,29 @@ function main() {
   const pkgText = fs.readFileSync(pkgPath, 'utf8');
   const current = currentPins(pkgText);
 
-  const n8nVersion = opts.n8n || npmView('n8n@latest', 'version');
+  const currentBase = parseVersion(current[BASE_PACKAGE]);
+  if (!currentBase) throw new Error(`Unexpected ${BASE_PACKAGE} pin: ${current[BASE_PACKAGE]}`);
+
+  let n8nVersion = opts.n8n;
+  let source = opts.n8n ? '--n8n' : 'n8n@latest';
+  if (!n8nVersion) {
+    n8nVersion = npmView('n8n@latest', 'version');
+    const latest = parseVersion(n8nVersion);
+    // The `n8n` package on npm can lag a major behind its sub-packages (n8n 3.x shipped as a Docker image while
+    // n8n@latest stayed on 2.x). Once the catalog is on a newer major than n8n@latest, follow that major through
+    // the base package instead of refusing every run as a "major change".
+    if (latest && latest[0] < currentBase[0]) {
+      const followed = highestInMajor(BASE_PACKAGE, currentBase[0]);
+      if (followed) {
+        n8nVersion = followed;
+        source = `${BASE_PACKAGE} ${currentBase[0]}.x (n8n@latest is ${latest.join('.')})`;
+      }
+    }
+  }
   const n8nParsed = parseVersion(n8nVersion);
   if (!n8nParsed) throw new Error(`Unexpected n8n version: ${n8nVersion}`);
   const [major, minor] = n8nParsed;
 
-  const currentBase = parseVersion(current[BASE_PACKAGE]);
   if (currentBase[0] !== major && !opts.allowMajor) {
     console.error(`n8n ${n8nVersion} is a different major than the catalog (${current[BASE_PACKAGE]}); review it by hand (or pass --allow-major).`);
     return 2;
@@ -120,13 +148,13 @@ function main() {
     return 2;
   }
 
-  console.log(`n8n latest: ${n8nVersion}`);
+  console.log(`n8n target: ${n8nVersion} (from ${source})`);
   for (const pkg of PACKAGES) {
     console.log(`  ${pkg.padEnd(26)} ${current[pkg]} -> ${target[pkg]}`);
   }
 
   const identical = PACKAGES.every((pkg) => current[pkg] === target[pkg]);
-  const sameMinor = currentBase[1] === minor;
+  const sameMinor = currentBase[0] === major && currentBase[1] === minor;
   if (identical || (sameMinor && !opts.includePatches)) {
     console.log(identical ? 'Catalog is up to date.' : `Same ${major}.${minor} minor, patch differences ignored (--include-patches).`);
     return 10;
