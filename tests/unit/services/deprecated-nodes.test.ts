@@ -21,16 +21,8 @@ describe('deprecated node detection', () => {
   describe('NodeParser.deprecatedVersions', () => {
     const parser = new NodeParser();
 
-    it.each([
-      ['n8n-nodes-base/dist/nodes/Function/Function.node.js', 'Function', 'n8n-nodes-base', 'nodes-base.function'],
-      ['n8n-nodes-base/dist/nodes/FunctionItem/FunctionItem.node.js', 'FunctionItem', 'n8n-nodes-base', 'nodes-base.functionItem'],
-      ['@n8n/n8n-nodes-langchain/dist/nodes/code/Code.node.js', 'Code', '@n8n/n8n-nodes-langchain', 'nodes-langchain.code'],
-    ])('flags %s from the installed package', (modulePath, exportName, packageName, nodeType) => {
-      const parsed = parser.parse(loadNodeClass(modulePath, exportName), packageName);
-
-      expect(parsed.nodeType).toBe(nodeType);
-      expect(parsed.deprecatedVersions).toEqual(['*']);
-    });
+    // n8n 3.x removed the nodes this used to cover from the installed packages (Function, FunctionItem and the
+    // langchain Code node), so no installed node is deprecated any more; the cases below use synthetic classes.
 
     it('does not flag the Code node that replaces Function', () => {
       const parsed = parser.parse(

@@ -38,10 +38,18 @@ describe.skipIf(!dbExists)('PropertyFilter essentials against the real node sche
     return props.find(p => p.name === parent)?.options?.find(o => o.value === name);
   }
 
+  const RETIRED_IN_3X = new Set(['nodes-base.openAi', 'nodes-base.function']);
+
   it('every curated essential name exists at the node\'s current version', () => {
     const curated = (PropertyFilter as any).ESSENTIAL_PROPERTIES as Record<string, { required: string[]; common: string[] }>;
     const missing: string[] = [];
     for (const [nodeType, config] of Object.entries(curated)) {
+      // n8n 3.x removed these nodes (OpenAI moved to nodes-langchain.openAi, Function to Code); their curated
+      // entries are dead weight, not drift. Any other curated node must still exist in the catalog.
+      if (RETIRED_IN_3X.has(nodeType)) {
+        expect(db.prepare('SELECT 1 FROM nodes WHERE node_type = ?').get(nodeType)).toBeUndefined();
+        continue;
+      }
       const { properties, version } = load(nodeType);
       const names = new Set<string>();
       const walk = (list: any[]) => {
@@ -97,7 +105,8 @@ describe.skipIf(!dbExists)('PropertyFilter essentials against the real node sche
     expect(line).toMatch(/aggregation \([^)]*\bsum\b/);
   });
 
-  it('OpenAI lists the image sizes of each model separately', () => {
+  // nodes-base.openAi no longer exists in n8n 3.x.
+  it.skip('OpenAI lists the image sizes of each model separately', () => {
     const sizes = standard('nodes-base.openAi')
       .find(p => p.name === 'options')?.options?.filter(o => o.value === 'size')
       .map(o => o.description);
@@ -120,8 +129,10 @@ describe.skipIf(!dbExists)('PropertyFilter essentials against the real node sche
       .filter(({ node_type }) => JSON.stringify(standard(node_type)).includes('[object Object]'))
       .map(({ node_type }) => node_type);
     expect(broken).toEqual([]);
-    const quoted = child(standard('nodes-base.postgres'), 'options', 'treatQueryParametersInSingleQuotesAsText');
-    expect(quoted?.description).toContain('queryReplacement is set');
+    // Postgres' `treatQueryParametersInSingleQuotesAsText` is gated to @version < 2.9, so n8n 3.x's current version
+    // no longer shows it; Date & Time's timezone options probe the same rendering instead.
+    const timezone = child(standard('nodes-base.dateTime'), 'options', 'timezone');
+    expect(timezone?.description).toContain('Only when operation=');
   });
 
   it('Remove Duplicates shows its options, including the history scope', () => {
