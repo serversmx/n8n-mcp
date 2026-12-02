@@ -11,4 +11,11 @@ export const n8nSkillsTool: ToolDefinition = {
     },
     additionalProperties: false,
   },
+  annotations: {
+    title: 'n8n Skills',
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
 };

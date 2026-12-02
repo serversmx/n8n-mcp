@@ -23,6 +23,16 @@ function text(result: CallToolResult): string {
 }
 
 describe('fork n8n_skills tool', () => {
+  it('declares read-only annotations', async () => {
+    const { n8nSkillsTool } = await import('@/mcp/tools-n8n-skills');
+    expect(n8nSkillsTool.annotations).toMatchObject({
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+  });
+
   beforeEach(() => {
     SkillResourceRegistry.reset();
     vi.spyOn(SkillResourceRegistry, 'getAll').mockReturnValue(fixtures);
