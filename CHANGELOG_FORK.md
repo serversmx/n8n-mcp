@@ -9,6 +9,13 @@ Versioning: `v<upstream-version>-chatwoot.<n>` where:
 - `<upstream-version>` is the n8n-mcp version we synced from (e.g., `2.51.1`)
 - `<n>` is the iteration number for fork-specific changes on that base
 
+## [Unreleased] - Bundled skills tool
+
+### Added
+
+- **`n8n_skills`**: lists bundled skill guides and reads their markdown files through a read-only MCP tool,
+  including in multi-tenant mode, for clients that do not read MCP resources.
+
 ## [Unreleased] - n8n 2.45 catalog and automatic catalog sync
 
 ### Changed
