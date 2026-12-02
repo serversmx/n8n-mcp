@@ -29,7 +29,7 @@ describe('refreshChatwootNodes', () => {
     expect(refreshChatwootNodes(database.adapter)).toEqual({ count: 3, replaced: 2 });
 
     const main = database.adapter.prepare('SELECT npm_version, npm_readme FROM nodes WHERE node_type = ?').get(CHATWOOT_NODE_TYPES.main);
-    expect(main).toEqual({ npm_version: '0.9.0', npm_readme: 'Fetched README' });
+    expect(main).toEqual({ npm_version: '0.9.1', npm_readme: 'Fetched README' });
     expect(database.nodeRepository.getNode(CHATWOOT_NODE_TYPES.tool)).toMatchObject({ isToolVariant: true });
     expect(database.nodeRepository.getNode(CHATWOOT_NODE_TYPES.trigger)).toMatchObject({ isTrigger: true });
     expect(database.nodeRepository.getNode(`${CHATWOOT_PACKAGE_NAME}.obsolete`)).toBeNull();

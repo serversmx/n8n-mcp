@@ -51,9 +51,9 @@ const trigger = () => CHATWOOT_CATALOG_NODES.find((n) => n.nodeType === CHATWOOT
 
 describe('Chatwoot Node Catalog', () => {
   describe('snapshot', () => {
-    it('is generated from @renatoascencio/n8n-nodes-chatwoot 0.9.0', () => {
+    it('is generated from @renatoascencio/n8n-nodes-chatwoot 0.9.1', () => {
       expect(CHATWOOT_PACKAGE_NAME).toBe('@renatoascencio/n8n-nodes-chatwoot');
-      expect(CHATWOOT_PACKAGE_VERSION).toBe('0.9.0');
+      expect(CHATWOOT_PACKAGE_VERSION).toBe('0.9.1');
       expect(snapshot.nodes.map((n) => n.nodeType)).toEqual([
         '@renatoascencio/n8n-nodes-chatwoot.chatwoot',
         '@renatoascencio/n8n-nodes-chatwoot.chatwootTrigger',
@@ -84,7 +84,7 @@ describe('Chatwoot Node Catalog', () => {
       expect(node.category).toBe('Communication');
       expect(node.version).toBe('1');
       expect(node.npmPackageName).toBe('@renatoascencio/n8n-nodes-chatwoot');
-      expect(node.npmVersion).toBe('0.9.0');
+      expect(node.npmVersion).toBe('0.9.1');
       expect(node.authorName).toBe('Renato Ascencio');
       expect(node.authorGithubUrl).toBe('https://github.com/RenatoAscencio');
       expect(node.credentials).toHaveLength(3);

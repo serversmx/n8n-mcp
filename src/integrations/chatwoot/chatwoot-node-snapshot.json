@@ -1,7 +1,7 @@
 {
   "packageName": "@renatoascencio/n8n-nodes-chatwoot",
-  "packageVersion": "0.9.0",
-  "source": "@renatoascencio/n8n-nodes-chatwoot@0.9.0 (npm)",
+  "packageVersion": "0.9.1",
+  "source": "@renatoascencio/n8n-nodes-chatwoot@0.9.1 (npm)",
   "nodes": [
     {
       "style": "programmatic",
@@ -947,7 +947,7 @@
               "name": "Get Many",
               "value": "getAll",
               "description": "Get messages from a conversation, oldest first",
-              "action": "Get messages from conversation"
+              "action": "Get many messages from conversation"
             },
             {
               "name": "Retry",
@@ -1451,7 +1451,7 @@
               "name": "Get Many",
               "value": "getAll",
               "description": "Get audit log entries (who changed agents, inboxes, teams, webhooks, automations, macros, sign-ins, deleted conversations/messages). Enterprise, administrators only; an empty list can mean the audit_logs feature is disabled. Since 4.18 IPs are masked and a location is added.",
-              "action": "Get audit logs"
+              "action": "Get many audit logs"
             }
           ],
           "displayOptions": {
@@ -1751,7 +1751,7 @@
               "name": "Get Many",
               "value": "getAll",
               "description": "Get all participants of a conversation",
-              "action": "Get conversation participants"
+              "action": "Get many conversation participants"
             },
             {
               "name": "Remove",
@@ -2103,7 +2103,7 @@
               "name": "Get Many",
               "value": "getAll",
               "description": "List the accounts created by this Platform App",
-              "action": "Get accounts"
+              "action": "Get many accounts"
             },
             {
               "name": "Update",
@@ -2195,7 +2195,7 @@
               "name": "Get Many",
               "value": "getAll",
               "description": "List the memberships of an account: user_id, role, availability and timestamps",
-              "action": "Get account users"
+              "action": "Get many account users"
             }
           ],
           "displayOptions": {
@@ -2241,7 +2241,7 @@
               "name": "Get Many",
               "value": "getAll",
               "description": "List the agent bots created by this Platform App, optionally only those of one account",
-              "action": "Get platform agent bots"
+              "action": "Get many platform agent bots"
             },
             {
               "name": "Update",
@@ -2321,7 +2321,7 @@
               "name": "Get Many",
               "value": "getAll",
               "description": "List the conversations of a contact, each with its messages. Unless the contact is verified with an identifier hash, only conversations created with the same source_id are returned.",
-              "action": "Get public conversations"
+              "action": "Get many public conversations"
             },
             {
               "name": "Resolve",
@@ -2373,7 +2373,7 @@
               "name": "Get Many",
               "value": "getAll",
               "description": "Get the messages of a conversation as the contact sees them (no private notes or activity messages), oldest first. Unless the contact is verified with an identifier hash, only conversations created with the same source_id are found.",
-              "action": "Get public messages"
+              "action": "Get many public messages"
             },
             {
               "name": "Update",
@@ -18945,6 +18945,7 @@
       "outputs": [
         "main"
       ],
+      "deprecatedVersions": [],
       "usableAsTool": true
     },
     {
@@ -19364,6 +19365,7 @@
       "outputs": [
         "main"
       ],
+      "deprecatedVersions": [],
       "usableAsTool": false
     }
   ],
