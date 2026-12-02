@@ -3,6 +3,8 @@ import type { AdditionalTool } from '../types/additional-tools';
 import type { InstanceContext } from '../types/instance-context';
 import { chatwootTools } from './tools-chatwoot';
 import { n8nRestTools } from './tools-n8n-rest';
+import { n8nSkillsTool } from './tools-n8n-skills';
+import { handleN8nSkills } from './handlers-n8n-skills';
 import { handleChatwootDoctor } from './handlers-chatwoot';
 import {
   handleN8nLogin,
@@ -11,7 +13,7 @@ import {
 } from './handlers-n8n-rest';
 
 /**
- * serversmx fork: Chatwoot and n8n internal REST tools.
+ * serversmx fork: Chatwoot, n8n internal REST tools and bundled skill guides.
  *
  * Registered through upstream's `additionalTools` seam instead of editing the
  * built-in tool lists in server.ts, so syncing with czlonkowski/n8n-mcp does not
@@ -27,7 +29,9 @@ function textResult(payload: unknown): CallToolResult {
 }
 
 export function getForkAdditionalTools(): AdditionalTool[] {
-  const tools: AdditionalTool[] = [];
+  const tools: AdditionalTool[] = [
+    { tool: toTool(n8nSkillsTool), handler: args => handleN8nSkills(args) },
+  ];
 
   // Diagnostic, not gated by the n8n API configuration.
   for (const definition of chatwootTools) {
