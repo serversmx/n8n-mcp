@@ -362,6 +362,32 @@ export interface ExecutionListParams {
   projectId?: string;
   status?: ExecutionStatus;
   includeData?: boolean;
+  /** ISO 8601 date-time: only executions that started at or after it (n8n Public API). */
+  startedAfter?: string;
+  /** ISO 8601 date-time: only executions that started before it (n8n Public API). */
+  startedBefore?: string;
+}
+
+/** Answer of POST /executions/{id}/retry: the execution the retry started. */
+/**
+ * serversmx fork: one installed community package, reduced to what the MCP exposes.
+ * The Public API also returns the author's name and email; they are dropped on purpose.
+ */
+export interface CommunityPackageInfo {
+  name: string;
+  installedVersion: string;
+  nodes: string[];
+}
+
+export interface ExecutionRetryResult {
+  id: string;
+  mode?: string;
+  status?: ExecutionStatus | string;
+  workflowId?: string;
+  retryOf?: string | null;
+  startedAt?: string | null;
+  /** The new execution's run data. Never forwarded to callers. */
+  data?: unknown;
 }
 
 export interface ExecutionListResponse {

@@ -30,7 +30,9 @@ import {
   n8nManageFoldersDoc,
   n8nManageVariablesDoc,
   n8nManageAgentsDoc,
-  n8nListCatalogDoc
+  n8nListCatalogDoc,
+  n8nCommunityPackagesDoc,
+  n8nWorkflowStaticDataDoc
 } from './workflow_management';
 
 // Combine all tool documentations into a single object
@@ -77,7 +79,9 @@ export const toolsDocumentation: Record<string, ToolDocumentation> = {
   n8n_manage_folders: n8nManageFoldersDoc,
   n8n_manage_variables: n8nManageVariablesDoc,
   n8n_manage_agents: n8nManageAgentsDoc,
-  n8n_list_catalog: n8nListCatalogDoc
+  n8n_list_catalog: n8nListCatalogDoc,
+  n8n_community_packages: n8nCommunityPackagesDoc,
+  n8n_workflow_static_data: n8nWorkflowStaticDataDoc
 };
 
 // Re-export types

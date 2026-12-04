@@ -28,7 +28,10 @@ export const n8nDocumentationToolsFinal: ToolDefinition[] = [
     annotations: {
       title: 'Tools Documentation',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
+      // Answers come from the bundled catalog, not from an outside service.
+      openWorldHint: false,
     },
   },
   {
@@ -74,7 +77,10 @@ export const n8nDocumentationToolsFinal: ToolDefinition[] = [
     annotations: {
       title: 'Search Nodes',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
+      // Answers come from the bundled catalog, not from an outside service.
+      openWorldHint: false,
     },
   },
   {
@@ -132,7 +138,10 @@ export const n8nDocumentationToolsFinal: ToolDefinition[] = [
     annotations: {
       title: 'Get Node Info',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
+      // Answers come from the bundled catalog, not from an outside service.
+      openWorldHint: false,
     },
   },
   {
@@ -217,7 +226,10 @@ export const n8nDocumentationToolsFinal: ToolDefinition[] = [
     annotations: {
       title: 'Validate Node Config',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
+      // Answers come from the bundled catalog, not from an outside service.
+      openWorldHint: false,
     },
   },
   {
@@ -242,7 +254,10 @@ export const n8nDocumentationToolsFinal: ToolDefinition[] = [
     annotations: {
       title: 'Get Template',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
+      // Answers come from the bundled catalog, not from an outside service.
+      openWorldHint: false,
     },
   },
   {
@@ -342,7 +357,10 @@ export const n8nDocumentationToolsFinal: ToolDefinition[] = [
     annotations: {
       title: 'Search Templates',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
+      // Answers come from the bundled catalog, not from an outside service.
+      openWorldHint: false,
     },
   },
   {
@@ -432,7 +450,10 @@ export const n8nDocumentationToolsFinal: ToolDefinition[] = [
     annotations: {
       title: 'Validate Workflow',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
+      // Answers come from the bundled catalog, not from an outside service.
+      openWorldHint: false,
     },
   },
 ];

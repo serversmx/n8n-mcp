@@ -36,6 +36,8 @@
 | `MCP_MODE` | Server mode: `stdio` or `http` | `stdio` |
 | `AUTH_TOKEN` | Authentication token for HTTP mode | Required |
 | `DISABLED_TOOLS` | Comma-separated list of tools to disable | None |
+| `N8N_MCP_REDACT` | Mask personal data and webhook routes in execution and workflow reads: `off`, `on` (caller may opt out with `redact: false`) or `always` | `off` |
+| `N8N_MCP_REDACT_PATTERNS` | JSON array of regular expressions to mask as `[redacted:custom]` when redaction applies | None |
 | `PORT` | HTTP server port | `3000` |
 | `LOG_LEVEL` | Logging verbosity | `info` |
 

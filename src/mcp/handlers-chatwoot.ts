@@ -13,6 +13,7 @@ import { ChatwootConnectionValidator } from '../integrations/chatwoot';
 import { getN8nApiConfig, getN8nApiConfigFromContext } from '../config/n8n-api';
 import { PROJECT_VERSION } from '../utils/version';
 import { logger } from '../utils/logger';
+import { communityPackagesErrorMessage } from './fork/handlers-diagnostics';
 
 interface ChatwootDoctorArgs {
   chatwootBaseUrl?: string;
@@ -118,6 +119,38 @@ export async function handleChatwootDoctor(
       nodeInstallation.checked = true;
       nodeInstallation.error = sanitize(error);
     }
+
+    // Installed version: GET /community-packages (API key scope communityPackage:list, n8n 3.x).
+    try {
+      const { getN8nApiClient } = await import('./handlers-n8n-manager');
+      const client = getN8nApiClient(context);
+      if (client) {
+        const packages = await client.listCommunityPackages();
+        const installed = packages.find((p) => p.name === nodeInstallation.packageName);
+        nodeInstallation.installationVerified = true;
+        nodeInstallation.installed = !!installed;
+        nodeInstallation.installedVersion = installed?.installedVersion ?? null;
+        nodeInstallation.versionMatchesCatalog = installed ? installed.installedVersion === nodeInstallation.catalogVersion : null;
+        nodeInstallation.note = 'Installed version read from the n8n community packages list (GET /community-packages).';
+        if (!installed) {
+          advisories.push(
+            `${nodeInstallation.packageName} is not installed on the n8n instance (catalog version ${nodeInstallation.catalogVersion}). ` +
+            'Install it from Settings > Community Nodes.',
+          );
+        } else if (installed.installedVersion !== nodeInstallation.catalogVersion) {
+          advisories.push(
+            `Installed ${nodeInstallation.packageName} is ${installed.installedVersion} but this MCP catalog describes ${nodeInstallation.catalogVersion}: ` +
+            'node parameters and validation may differ from what the instance runs.',
+          );
+        }
+      }
+    } catch (error) {
+      const { code, message } = communityPackagesErrorMessage(error);
+      nodeInstallation.packagesCheck = { available: false, code };
+      nodeInstallation.note =
+        `Could not read the installed version: ${sanitize(message)} ` +
+        'Credential presence does not verify package installation or its installed version.';
+    }
   }
   report.chatwootNode = nodeInstallation;
 
@@ -139,7 +172,7 @@ export async function handleChatwootDoctor(
   // 5. Chatwoot API Connectivity (optional)
   if (args.chatwootBaseUrl) {
     const chatwootApi: Record<string, unknown> = {
-      baseUrl: args.chatwootBaseUrl,
+      baseUrl: displayUrl(args.chatwootBaseUrl),
       tokenProvided: !!args.chatwootToken,
       accountIdProvided: !!args.chatwootAccountId,
     };
@@ -254,4 +287,14 @@ function sanitizeErrorMessage(error: unknown, secrets: string[] = []): string {
     .replace(/token[=:]\s*[A-Za-z0-9_\-]{20,}/gi, 'token=***')
     .replace(/key[=:]\s*[A-Za-z0-9_\-]{20,}/gi, 'key=***')
     .replace(/Bearer\s+\S+/gi, 'Bearer ***');
+}
+
+/** A URL for the report without credentials, query string or fragment. */
+function displayUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    return `${url.origin}${url.pathname === '/' ? '' : url.pathname}`;
+  } catch {
+    return '[invalid url]';
+  }
 }

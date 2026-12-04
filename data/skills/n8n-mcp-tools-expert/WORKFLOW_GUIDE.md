@@ -1025,6 +1025,26 @@ n8n_executions({
 })
 ```
 
+### Find the execution of one customer (search)
+```javascript
+n8n_executions({
+  action: "search",
+  workflowId: "workflow-id",
+  matchPath: "body.conversation.id",   // dotted path into the trigger node's first item
+  matchValue: "4821",                  // compared as a string
+  startedAfter: "2026-12-03T21:00:00Z",
+  startedBefore: "2026-12-03T21:30:00Z"
+})
+// -> metadata only: ids, status, scanned/matched/capReached. Then read one with
+n8n_executions({ action: "get", id: "execution-id", mode: "error", redact: true })
+```
+`startedAfter`/`startedBefore` also bound `action: "list"`. `redact: true` masks emails, phones and webhook routes (tokens and
+credentials are always masked). See the `n8n-execution-diagnosis` skill for the full read-only routine.
+
+### Retry Execution
+`n8n_executions({action: "retry", id})` runs the execution again for real (a bot can message a customer twice). Only on
+explicit request; deployments can block it with `DISABLED_TOOL_OPERATIONS=n8n_executions:retry`.
+
 ### Delete Execution
 ```javascript
 n8n_executions({

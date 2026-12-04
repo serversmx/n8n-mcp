@@ -30,6 +30,14 @@ export const n8nRestTools: ToolDefinition[] = [
       },
       required: ['baseUrl', 'email', 'password'],
     },
+    // Writes a session cookie to disk and opens a session in n8n; changes nothing in n8n's data.
+    annotations: {
+      title: 'n8n REST Login',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   {
     name: 'n8n_create_folder',
@@ -47,6 +55,14 @@ export const n8nRestTools: ToolDefinition[] = [
       },
       required: ['baseUrl', 'projectId', 'name'],
     },
+    // Only adds a folder; every call creates a new one.
+    annotations: {
+      title: 'Create Folder',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   {
     name: 'n8n_move_workflow',
@@ -62,6 +78,16 @@ export const n8nRestTools: ToolDefinition[] = [
         },
       },
       required: ['baseUrl', 'workflowId', 'parentFolderId'],
+    },
+    // Writes, but only the workflow's folder (organisation metadata): nodes, settings, active state and
+    // running executions are untouched, and moving it back restores the previous state. Not destructive;
+    // repeating the same move leaves the same state, so idempotent.
+    annotations: {
+      title: 'Move Workflow',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
     },
   },
 ];

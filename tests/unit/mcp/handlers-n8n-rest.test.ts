@@ -154,3 +154,34 @@ describe('n8n REST handlers', () => {
     });
   });
 });
+
+describe('n8n REST handlers do not leak', () => {
+  beforeEach(() => { vi.clearAllMocks(); delete process.env.ENABLE_MULTI_TENANT; });
+
+  it('n8n_move_workflow returns a summary, not the workflow definition', async () => {
+    (restClient.n8nRestMoveWorkflow as any).mockResolvedValue({
+      id: 'wf-1', name: 'Bot', active: true, parentFolder: { id: 'f-1', name: 'Bots', createdAt: 'x' },
+      nodes: [{ parameters: { path: 'secret-route', headerParameters: { parameters: [{ name: 'Authorization', value: 'Bearer abcdefghijklmnopqrstuvwxyz0123456789' }] } } }],
+      staticData: { global: { x: 1 } },
+    });
+    const result: any = await handleN8nMoveWorkflow({ baseUrl: 'https://n8n.example.com', workflowId: 'wf-1', parentFolderId: 'f-1' });
+    const text = result.content[0].text;
+    expect(JSON.parse(text).workflow).toEqual({ id: 'wf-1', name: 'Bot', active: true, parentFolder: { id: 'f-1', name: 'Bots' } });
+    expect(text).not.toContain('secret-route');
+    expect(text).not.toContain('abcdefghijklmnopqrstuvwxyz0123456789');
+  });
+
+  it('masks tokens echoed in an error message', async () => {
+    (restClient.n8nRestMoveWorkflow as any).mockRejectedValue(new Error('Move workflow failed: HTTP 500 — {"token":"Bearer abcdefghijklmnopqrstuvwxyz0123456789"}'));
+    const result: any = await handleN8nMoveWorkflow({ baseUrl: 'https://n8n.example.com', workflowId: 'wf-1', parentFolderId: null });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).not.toContain('abcdefghijklmnopqrstuvwxyz0123456789');
+  });
+
+  it('n8n_login never returns the password or a cookie value', async () => {
+    (restClient.n8nRestLogin as any).mockResolvedValue({ baseUrl: 'https://n8n.example.com', cookiePath: '/home/u/.n8n-mcp/cookies/h.json' });
+    const result: any = await handleN8nLogin({ baseUrl: 'https://n8n.example.com', email: 'a@b.co', password: 'hunter2-pass' });
+    expect(result.content[0].text).not.toContain('hunter2-pass');
+    expect(result.content[0].text).not.toContain('n8n-auth=');
+  });
+});

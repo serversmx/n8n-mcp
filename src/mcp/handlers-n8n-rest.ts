@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { logger } from '../utils/logger';
+import { maskData } from './fork/redact';
 import {
   n8nRestLogin,
   n8nRestCreateFolder,
@@ -23,8 +24,26 @@ function jsonResult(data: any) {
   return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
 }
 
+/** Error text may echo an n8n response body: tokens and cookies in it are masked before it is returned. */
 function errorResult(message: string) {
-  return { content: [{ type: 'text', text: message }], isError: true };
+  const safe = maskData(message, { profile: 'execution', redact: false }).value;
+  return { content: [{ type: 'text', text: safe }], isError: true };
+}
+
+/**
+ * The REST PATCH answers with the whole workflow (nodes, parameters, possibly hardcoded secrets and
+ * webhook routes). The caller only needs to know where the workflow is now.
+ */
+function summarizeWorkflow(workflow: any) {
+  if (!workflow || typeof workflow !== 'object') return {};
+  const summary: Record<string, unknown> = {};
+  for (const key of ['id', 'name', 'active', 'isArchived', 'updatedAt']) {
+    if (workflow[key] !== undefined) summary[key] = workflow[key];
+  }
+  const parent = workflow.parentFolder;
+  if (parent && typeof parent === 'object') summary.parentFolder = { id: parent.id, name: parent.name };
+  else if (workflow.parentFolderId !== undefined) summary.parentFolderId = workflow.parentFolderId;
+  return summary;
 }
 
 const loginSchema = z.object({
@@ -76,7 +95,7 @@ export async function handleN8nCreateFolder(args: unknown) {
 
   try {
     const folder = await n8nRestCreateFolder(parsed.data);
-    return jsonResult({ success: true, folder });
+    return jsonResult({ success: true, folder: maskData(folder, { profile: 'workflow', redact: false }).value });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error(`n8n_create_folder failed: ${message}`);
@@ -92,7 +111,7 @@ export async function handleN8nMoveWorkflow(args: unknown) {
 
   try {
     const workflow = await n8nRestMoveWorkflow(parsed.data);
-    return jsonResult({ success: true, workflow });
+    return jsonResult({ success: true, workflow: summarizeWorkflow(workflow) });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error(`n8n_move_workflow failed: ${message}`);

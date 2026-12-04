@@ -7,6 +7,7 @@ import {
   Execution,
   ExecutionListParams,
   ExecutionListResponse,
+  ExecutionRetryResult,
   TestRunSummary,
   TestCaseExecution,
   TestRunListParams,
@@ -22,6 +23,7 @@ import {
   TagListParams,
   TagListResponse,
   HealthCheckResponse,
+  CommunityPackageInfo,
   N8nVersionInfo,
   VariableListParams,
   Variable,
@@ -1244,6 +1246,54 @@ export class N8nApiClient {
       const response = await this.client.get('/executions', { params });
       return this.validateListResponse<Execution>(response.data, 'executions');
     } catch (error) {
+      throw handleN8nApiError(error);
+    }
+  }
+
+  /**
+   * Retries an execution (POST /executions/{id}/retry, n8n Public API, scope
+   * `execution:retry`). The run starts for real, so a retry can send messages to
+   * customers again. `loadWorkflow` retries with the currently saved workflow
+   * instead of the one stored with the execution.
+   */
+  async retryExecution(id: string, loadWorkflow?: boolean): Promise<ExecutionRetryResult> {
+    try {
+      const response = await this.client.post(
+        `/executions/${encodeApiPathSegment(id, 'executionId')}/retry`,
+        loadWorkflow === undefined ? {} : { loadWorkflow }
+      );
+      return response.data;
+    } catch (error) {
+      throw handleN8nApiError(error);
+    }
+  }
+
+  /**
+   * serversmx fork: installed community packages (`GET /community-packages`, scope
+   * `communityPackage:list`, n8n 3.x). Only the package name, installed version and node names
+   * are kept; the author's name and email never leave this method.
+   */
+  async listCommunityPackages(): Promise<CommunityPackageInfo[]> {
+    try {
+      const response = await this.client.get('/community-packages');
+      const body = response.data;
+      const items: unknown = Array.isArray(body) ? body : body?.data;
+      if (!Array.isArray(items)) {
+        throw new N8nApiError('Unexpected response from /community-packages (expected a list)', response.status, 'INVALID_RESPONSE');
+      }
+      return items
+        .filter((item): item is Record<string, any> => !!item && typeof item === 'object' && typeof item.packageName === 'string')
+        .map((item) => ({
+          name: item.packageName,
+          installedVersion: typeof item.installedVersion === 'string' ? item.installedVersion : '',
+          nodes: Array.isArray(item.installedNodes)
+            ? item.installedNodes
+                .map((node: any) => (typeof node?.name === 'string' ? node.name : typeof node?.type === 'string' ? node.type : null))
+                .filter((name: string | null): name is string => name !== null)
+            : [],
+        }));
+    } catch (error) {
+      if (error instanceof N8nApiError) throw error;
       throw handleN8nApiError(error);
     }
   }

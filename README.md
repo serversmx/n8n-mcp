@@ -434,7 +434,7 @@ These tools require `N8N_API_URL` and `N8N_API_KEY` in your configuration.
 
 #### Execution Management
 - **`n8n_test_workflow`** - Run a workflow. `method: 'auto'` (default) triggers it over HTTP through its webhook/form/chat trigger; `method: 'prepare'`/`'pinned'`/`'direct'` run workflows that have no such trigger through n8n's own MCP server (needs `N8N_MCP_ACCESS_TOKEN` and the workflow's "Available in MCP" setting)
-- **`n8n_executions`** - Unified execution management (list, get, delete)
+- **`n8n_executions`** - Unified execution management (list with a date range, get, search by trigger input, retry, delete). Tokens and authentication headers are always masked; `redact` and `N8N_MCP_REDACT` also mask personal data and webhook routes (see `.env.example`)
 - **`n8n_evaluations`** - Run and read evaluation test runs (list runs, aggregated metrics, per-case results on n8n 2.30+; trigger and cancel on 2.32+)
 
 #### Folder Management
@@ -464,14 +464,18 @@ These tools require `N8N_API_URL` and `N8N_API_KEY` in your configuration.
 For governance-sensitive environments, use both env vars together. Fully disable tools that are write/destructive or handle sensitive data (`n8n_manage_credentials` and `n8n_manage_datatable` also offer read operations, but are removed entirely here because even reads expose sensitive material):
 
 ```bash
-DISABLED_TOOLS=n8n_create_workflow,n8n_update_full_workflow,n8n_update_partial_workflow,n8n_delete_workflow,n8n_autofix_workflow,n8n_deploy_template,n8n_test_workflow,n8n_manage_credentials,n8n_manage_datatable
+DISABLED_TOOLS=n8n_create_workflow,n8n_update_full_workflow,n8n_update_partial_workflow,n8n_delete_workflow,n8n_autofix_workflow,n8n_deploy_template,n8n_test_workflow,n8n_manage_credentials,n8n_manage_datatable,n8n_login,n8n_create_folder,n8n_move_workflow
 ```
+
+The last three are this fork's own write tools (`n8n_create_folder` and `n8n_move_workflow` change the folder structure through n8n's internal REST API, `n8n_login` only exists to feed them). Leave them out of the list and a "read-only" agent can still create folders and move workflows. The fork's other tools (`n8n_skills`, `chatwoot_doctor`, `n8n_community_packages`, `n8n_workflow_static_data`) only read.
 
 For tools that bundle read and write operations under one name, block only the destructive operations while keeping `list` and `get`. Use this instead of a full `DISABLED_TOOLS` entry where the tool's read operations are acceptable — the `n8n_manage_datatable` and `n8n_test_workflow` entries below are the alternative to removing those tools entirely as above. The example names every write operation of every tool that has one:
 
 ```bash
-DISABLED_TOOL_OPERATIONS=n8n_executions:delete;n8n_test_workflow:auto,trigger,pinned,direct,expose;n8n_evaluations:run,cancel;n8n_manage_folders:create,rename,move,delete;n8n_manage_variables:create,update,delete;n8n_workflow_versions:delete,rollback,prune,expose;n8n_manage_agents:create,mutate,call,publish,unpublish,revert,delete,archive,update_integration;n8n_manage_datatable:createTable,updateTable,deleteTable,insertRows,updateRows,upsertRows,deleteRows,addColumn,deleteColumn,renameColumn
+DISABLED_TOOL_OPERATIONS=n8n_executions:delete,retry;n8n_test_workflow:auto,trigger,pinned,direct,expose;n8n_evaluations:run,cancel;n8n_manage_folders:create,rename,move,delete;n8n_manage_variables:create,update,delete;n8n_workflow_versions:delete,rollback,prune,expose;n8n_manage_agents:create,mutate,call,publish,unpublish,revert,delete,archive,update_integration;n8n_manage_datatable:createTable,updateTable,deleteTable,insertRows,updateRows,upsertRows,deleteRows,addColumn,deleteColumn,renameColumn
 ```
+
+For `n8n_executions`, `retry` runs the execution again for real (a bot flow can message a customer a second time), so it is blocked together with `delete`; `search`, `get` and `list` stay available. Once both are blocked the tool is advertised as read-only.
 
 Two details are easy to miss when writing your own list. For `n8n_test_workflow`, all four of `auto`, `trigger`, `pinned` and `direct` run the workflow (an omitted or blank `method` counts as `auto`), leaving only the read-only `prepare`. And `expose` is not a value of any operation parameter: it is the `exposeToMcp` consent write of `n8n_test_workflow` and `n8n_workflow_versions`, which enables a workflow's "Available in MCP" setting. Omitting `expose` leaves that write reachable.
 

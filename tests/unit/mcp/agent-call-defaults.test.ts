@@ -150,11 +150,11 @@ describe('agent call defaults and aliases (#1051)', () => {
 
     it('suggests list for get_many and names the owning tool for foreign vocabulary', async () => {
       await expect(server.testExecuteTool('n8n_executions', { action: 'get_many' }))
-        .rejects.toThrow("Unknown action: get_many. Valid actions: get, list, delete. Did you mean action='list'?");
+        .rejects.toThrow("Unknown action: get_many. Valid actions: get, list, search, retry, delete. Did you mean action='list'?");
       await expect(server.testExecuteTool('n8n_executions', { action: 'list_runs' }))
         .rejects.toThrow(/Unknown action: list_runs.*n8n_evaluations/);
       await expect(server.testExecuteTool('n8n_executions', { action: 'frobnicate' }))
-        .rejects.toThrow('Unknown action: frobnicate. Valid actions: get, list, delete.');
+        .rejects.toThrow('Unknown action: frobnicate. Valid actions: get, list, search, retry, delete.');
     });
 
     it('applies a disabled-operation rule to the defaulted list action', async () => {
@@ -182,7 +182,7 @@ describe('agent call defaults and aliases (#1051)', () => {
       const disabled = new Map([['n8n_executions', new Set(['list'])]]);
       const filtered = (server as any).buildFilteredToolDefinitions(disabled);
       const action = filtered.get('n8n_executions').inputSchema.properties.action;
-      expect(action.enum).toEqual(['get', 'delete']);
+      expect(action.enum).toEqual(['get', 'search', 'retry', 'delete']);
       expect(action.default).toBeUndefined();
       expect(action.description).toContain('disabled by server policy: list; no default, pass a value)');
       expect(filtered.get('n8n_executions').description).toContain('The default for action was one of them, so action must be passed explicitly.');

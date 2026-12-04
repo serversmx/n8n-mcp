@@ -897,14 +897,18 @@ For governance-sensitive environments where the AI agent should be able to read 
 Some tools are write/destructive or handle sensitive data and should be removed entirely via `DISABLED_TOOLS` (`n8n_manage_credentials` and `n8n_manage_datatable` also offer read operations, but even their reads expose sensitive material):
 
 ```bash
-DISABLED_TOOLS=n8n_create_workflow,n8n_update_full_workflow,n8n_update_partial_workflow,n8n_delete_workflow,n8n_autofix_workflow,n8n_deploy_template,n8n_test_workflow,n8n_manage_credentials,n8n_manage_datatable
+DISABLED_TOOLS=n8n_create_workflow,n8n_update_full_workflow,n8n_update_partial_workflow,n8n_delete_workflow,n8n_autofix_workflow,n8n_deploy_template,n8n_test_workflow,n8n_manage_credentials,n8n_manage_datatable,n8n_login,n8n_create_folder,n8n_move_workflow
 ```
+
+The last three are this fork's own write tools (`n8n_create_folder` and `n8n_move_workflow` change the folder structure through n8n's internal REST API, `n8n_login` only exists to feed them). Leave them out of the list and a "read-only" agent can still create folders and move workflows. The fork's other tools (`n8n_skills`, `chatwoot_doctor`, `n8n_community_packages`, `n8n_workflow_static_data`) only read.
 
 Several tools bundle read and write operations under a single name. Use `DISABLED_TOOL_OPERATIONS` to block only their destructive branches while keeping `list` and `get`. This example names every write operation of every tool that has one:
 
 ```bash
-DISABLED_TOOL_OPERATIONS=n8n_executions:delete;n8n_test_workflow:auto,trigger,pinned,direct,expose;n8n_evaluations:run,cancel;n8n_manage_folders:create,rename,move,delete;n8n_manage_variables:create,update,delete;n8n_workflow_versions:delete,rollback,prune,expose;n8n_manage_agents:create,mutate,call,publish,unpublish,revert,delete,archive,update_integration;n8n_manage_datatable:createTable,updateTable,deleteTable,insertRows,updateRows,upsertRows,deleteRows,addColumn,deleteColumn,renameColumn
+DISABLED_TOOL_OPERATIONS=n8n_executions:delete,retry;n8n_test_workflow:auto,trigger,pinned,direct,expose;n8n_evaluations:run,cancel;n8n_manage_folders:create,rename,move,delete;n8n_manage_variables:create,update,delete;n8n_workflow_versions:delete,rollback,prune,expose;n8n_manage_agents:create,mutate,call,publish,unpublish,revert,delete,archive,update_integration;n8n_manage_datatable:createTable,updateTable,deleteTable,insertRows,updateRows,upsertRows,deleteRows,addColumn,deleteColumn,renameColumn
 ```
+
+For `n8n_executions`, `retry` runs the execution again for real (a bot flow can message a customer a second time), so it is blocked together with `delete`; `search`, `get` and `list` stay available.
 
 Two entries need explaining. For `n8n_test_workflow`, all four of `auto`, `trigger`, `pinned` and `direct` run the workflow (an omitted or blank `method` counts as `auto`), leaving only the read-only `prepare`. And `expose` is not a value of any operation parameter: it is the `exposeToMcp` consent write of `n8n_test_workflow` and `n8n_workflow_versions`, which enables a workflow's "Available in MCP" setting. Omitting `expose` leaves that write reachable.
 
@@ -913,6 +917,10 @@ The operation parameter enum in the tool schema is updated to exclude disabled v
 **Layer 2 — n8n API key RBAC:**
 
 Scope the `N8N_API_KEY` to read-only permissions in your n8n instance (Settings → API → create a key with read-only scope). This ensures that even if the MCP layer is misconfigured, the n8n API itself will reject destructive requests.
+
+**Masking what the agent can read (fork):**
+
+Reading is not harmless when execution data holds customers' phones, emails or webhook secrets. `n8n_executions` (get, list with data), `n8n_test_workflow`, `n8n_get_workflow` and `n8n_workflow_versions` always mask tokens, keys, cookies and authentication headers. Set `N8N_MCP_REDACT=on` (masked unless the caller passes `redact: false`) or `N8N_MCP_REDACT=always` (the caller cannot turn it off) to also mask personal data and webhook routes, and list your own patterns, such as a webhook path with a secret suffix, in `N8N_MCP_REDACT_PATTERNS`. See `.env.example`.
 
 Both layers together provide defence in depth. The MCP layer is a convenience knob; the n8n API RBAC is the authoritative enforcement boundary.
 

@@ -17,3 +17,6 @@ export { n8nManageFoldersDoc } from './n8n-manage-folders';
 export { n8nManageVariablesDoc } from './n8n-manage-variables';
 export { n8nManageAgentsDoc } from './n8n-manage-agents';
 export { n8nListCatalogDoc } from './n8n-list-catalog';
+
+export { n8nCommunityPackagesDoc } from './n8n-community-packages';
+export { n8nWorkflowStaticDataDoc } from './n8n-workflow-static-data';

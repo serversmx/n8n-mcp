@@ -376,7 +376,7 @@ See [OPERATIONS_GUIDE.md](OPERATIONS_GUIDE.md) for examples.
 - n8n_validate_workflow (by ID)
 - n8n_list_workflows, n8n_get_workflow, n8n_delete_workflow
 - n8n_test_workflow
-- n8n_executions
+- n8n_executions (`list`/`get`/`delete`, plus `search` by a trigger-input value and `retry`; `startedAfter`/`startedBefore` bound `list` and `search`; `redact: true` masks personal data, secrets are always masked)
 - n8n_evaluations (reads: n8n 2.30+ with an API key created on 2.30+; run/cancel: n8n 2.32+ with a key created on 2.32+ — older keys lack the testRun scopes)
 - n8n_deploy_template
 - n8n_workflow_versions
@@ -386,6 +386,8 @@ See [OPERATIONS_GUIDE.md](OPERATIONS_GUIDE.md) for examples.
 - n8n_manage_variables (an n8n license that includes Variables; API key with variable:* scopes)
 - n8n_manage_credentials
 - n8n_audit_instance
+- n8n_community_packages (fork, read-only: installed community packages with version and nodes; needs the `communityPackage:list` scope, n8n 3.x)
+- n8n_workflow_static_data (fork, read-only: `list` the keys/sizes of a workflow's staticData or `get` one masked, size-capped key; there is no delete on purpose, because PUT has no optimistic locking and running executions rewrite staticData)
 - n8n_list_catalog (works without the token; needs it only for the team-project fallback)
 
 **Requires `N8N_MCP_ACCESS_TOKEN`** (a separate token from n8n Settings → Instance-level MCP, in addition to the Public API credentials above):

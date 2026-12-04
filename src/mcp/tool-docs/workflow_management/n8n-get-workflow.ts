@@ -26,10 +26,13 @@ export const n8nGetWorkflowDoc: ToolDocumentation = {
 - active: The published (running) graph. On older n8n versions that don't have the draft/publish split, falls back to \`workflow.nodes\` when \`active: true\` so the mode stays usable across n8n versions. Returns \`code: 'NO_ACTIVE_VERSION'\` only for inactive workflows that were never published.
 - structure: Nodes and connections only - useful for topology analysis
 - filtered: Full config of only the nodes named in \`nodeNames\` (matched by node name or node ID). Returns those nodes plus light metadata, omitting the rest of the graph. Use it to read one heavy node - e.g. a Code node with long \`jsCode\`/\`pythonCode\` - on a large workflow that would otherwise be truncated client-side when fetched whole (issue #101).
-- minimal: Just id, name, active status, and tags - fastest response`,
+- minimal: Just id, name, active status, and tags - fastest response
+
+**Masking (every mode):** hardcoded tokens, API keys, cookies and authentication headers in node parameters (for example an Authorization header on an HTTP Request node) are always shown as [redacted:secret]. With redact=true, or when the server sets N8N_MCP_REDACT=on/always, webhook routes (parameters.path of webhook nodes), webhookId and the operator's N8N_MCP_REDACT_PATTERNS are masked too. A masked value cannot be written back: n8n_create_workflow, n8n_update_full_workflow and n8n_update_partial_workflow refuse a payload that contains a [redacted:...] marker.`,
     parameters: {
       id: { type: 'string', required: true, description: 'Workflow ID to retrieve' },
       mode: { type: 'string', required: false, description: 'Detail level: "full" (default), "details", "active", "structure", "filtered", "minimal"' },
+      redact: { type: 'boolean', required: false, description: 'Mask webhook routes (parameters.path of webhook nodes, webhookId, /webhook/<route> in strings) and the operator\'s N8N_MCP_REDACT_PATTERNS. Secrets (tokens, keys, authentication headers) are always masked. Server default: N8N_MCP_REDACT (off, on, always)' },
       nodeNames: { type: 'array', required: false, description: 'Required when mode="filtered". Node names or node IDs to return with full config. Discover node names cheaply with mode="structure" first.' }
     },
     returns: `Depends on mode:
@@ -42,6 +45,7 @@ export const n8nGetWorkflowDoc: ToolDocumentation = {
 
 Canvas groups (n8n 2.28+) appear as \`nodeGroups: [{id, name, nodeIds, description?}]\` when the workflow has any. \`full\`/\`details\` return the draft's groups; \`active\` returns the published version's own groups, not the draft's.`,
     examples: [
+      '// Read a workflow without exposing its webhook routes\nn8n_get_workflow({id: "abc123", mode: "structure", redact: true})',
       '// Get draft workflow (default)\nn8n_get_workflow({id: "abc123"})',
       '// Get draft + execution stats\nn8n_get_workflow({id: "abc123", mode: "details"})',
       '// Get the published/running graph\nn8n_get_workflow({id: "abc123", mode: "active"})',
@@ -82,7 +86,8 @@ Canvas groups (n8n 2.28+) appear as \`nodeGroups: [{id, name, nodeIds, descripti
       'mode="filtered" matches each nodeNames entry against node name OR node id in one namespace, so returnedCount can exceed nodeNames.length when names collide with another node\'s id or when a workflow has duplicate node names — disambiguate by the id on each returned node',
       'mode="details" adds database queries for execution stats',
       'Workflow must exist or returns 404 error',
-      'Credentials are referenced by ID but values not included'
+      'Credentials are referenced by ID but values not included',
+      'Values shown as [redacted:...] are masked on purpose; do not copy them into an update, it is refused'
     ],
     relatedTools: ['n8n_list_workflows', 'n8n_update_full_workflow', 'n8n_update_partial_workflow', 'n8n_validate_workflow']
   }

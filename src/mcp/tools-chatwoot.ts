@@ -47,6 +47,7 @@ export const chatwootTools: ToolDefinition[] = [
     annotations: {
       title: 'Chatwoot Doctor',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
       openWorldHint: true,
     },
