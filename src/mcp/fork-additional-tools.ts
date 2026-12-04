@@ -6,6 +6,8 @@ import { n8nRestTools } from './tools-n8n-rest';
 import { n8nSkillsTool } from './tools-n8n-skills';
 import { handleN8nSkills } from './handlers-n8n-skills';
 import { handleChatwootDoctor } from './handlers-chatwoot';
+import { diagnosticTools } from './fork/tools-diagnostics';
+import { handleCommunityPackages, handleWorkflowStaticData } from './fork/handlers-diagnostics';
 import {
   handleN8nLogin,
   handleN8nCreateFolder,
@@ -39,6 +41,20 @@ export function getForkAdditionalTools(): AdditionalTool[] {
       tool: toTool(definition),
       handler: async (args, context) =>
         textResult(await handleChatwootDoctor(args as Record<string, any>, context.instanceContext as InstanceContext | undefined)),
+    });
+  }
+
+  // Read-only diagnostics over the Public API (API key), tenant-aware through the instance context.
+  const diagnosticHandlers: Record<string, (args: unknown, context?: InstanceContext) => Promise<CallToolResult>> = {
+    n8n_community_packages: handleCommunityPackages,
+    n8n_workflow_static_data: handleWorkflowStaticData,
+  };
+  for (const definition of diagnosticTools) {
+    const handler = diagnosticHandlers[definition.name];
+    if (!handler) throw new Error(`No handler for diagnostic tool "${definition.name}"`);
+    tools.push({
+      tool: toTool(definition),
+      handler: (args, context) => handler(args, context.instanceContext as InstanceContext | undefined),
     });
   }
 

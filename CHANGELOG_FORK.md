@@ -9,6 +9,114 @@ Versioning: `v<upstream-version>-chatwoot.<n>` where:
 - `<upstream-version>` is the n8n-mcp version we synced from (e.g., `2.51.1`)
 - `<n>` is the iteration number for fork-specific changes on that base
 
+## [Unreleased] - Diagnostic tools
+
+For an agent that operates and debugs a support bot: find the execution of one conversation and read it without
+exposing customers' data or secrets.
+
+### Added
+
+- **`n8n_executions` action=`search`** (read-only): finds the executions of one workflow whose trigger input holds a
+  value (`matchPath` such as `body.conversation.id`, `matchValue` compared as a string). The server lists the ids in
+  the range, reads each execution (4 at a time, newest first, up to `maxScanned`, default 200, max 1000) and returns
+  metadata only (`id`, `startedAt`, `stoppedAt`, `status`, `durationMs`) plus `scanned`, `matched`, `capReached` and a
+  warning when the cap was hit. The entry node is read from the workflow stored with each execution (`workflowData`),
+  so a renamed trigger still matches; the current workflow is the fallback. Without a range the last 24 hours are searched. `__proto__`, `constructor` and
+  `prototype` are rejected in the path. Logic in `src/mcp/fork/execution-search.ts`.
+- **`n8n_executions` action=`retry`**: `POST /executions/{id}/retry` (`loadWorkflow` optional). It is a real run, so
+  it is a destructive operation and `DISABLED_TOOL_OPERATIONS=n8n_executions:retry` blocks it. A 404 on an execution
+  that exists, or a 405, is reported as "not available on this n8n version" (nothing is simulated). The new run's data
+  is not returned.
+- **`startedAfter` / `startedBefore`** on `n8n_executions` list and search: ISO 8601 date or date-time (no zone = UTC),
+  validated (`startedAfter` must not be later than `startedBefore`) and sent to the Public API.
+- **Masking** (`src/mcp/fork/redact.ts`, `response-guard.ts`), applied in `executeTool` to `n8n_executions` (get, list),
+  `n8n_test_workflow`, `n8n_get_workflow` and `n8n_workflow_versions`:
+  - Always, in every detail mode, with or without `redact`: tokens, API keys, cookies and authentication headers
+    (`authorization`, `cookie`, `set-cookie`, `x-api-key`, `x-n8n-api-key`, `api_access_token`, `x-hub-signature*`,
+    `x-telegram-bot-api-secret-token`, ...), `name`/`value` header pairs, query-string credentials, JWTs and well known
+    token formats become `[redacted:secret]`.
+  - `redact: true` on `n8n_executions` / `n8n_get_workflow`, or `N8N_MCP_REDACT=on|always`: emails, phones, card
+    numbers (13-19 digits), CLABE and values under keys such as `phone` or `email` in execution data; webhook routes
+    (`parameters.path` of webhook nodes, `webhookId`, `/webhook/<route>`) in both; plus the patterns in
+    `N8N_MCP_REDACT_PATTERNS`. ISO dates, epoch timestamps, UUIDs and short ids are kept.
+  - `N8N_MCP_REDACT=off|on|always` (default `off`). `always` ignores `redact: false`.
+  - `N8N_MCP_REDACT_PATTERNS`: JSON array of regexes (at most 20, 200 characters each). Invalid ones, ones that match
+    the empty string, ones with nested quantifiers or back-references, and ones with more than one variable-length
+    quantifier (`?`, `+`, `*`, `{n,}`, `{n,m}`; fixed counts `{n}` are free) (ReDoS) are ignored with a warning. No pattern is built in.
+  - Secrets written as text are masked too, in every response and in error messages: `"token":"x"`, `'apiKey': 'x'`,
+    `password: x`, `token=x`, escaped JSON (`\"token\":\"x\"`) and percent-encoded forms (`token%3Dx`,
+    `%22token%22%3A%22x%22`), including JSON strings over 100 KB that are not parsed. Quoted values are scanned up to
+    their real closing quote, so escaped quotes and `\n` inside a value do not end it early. Text that holds percent
+    or `\uXXXX` escapes is also decoded and scanned again; if that finds a secret, the decoded text is returned
+    masked. Documentation tools keep their examples. Thrown errors that carry JSON are masked by key as well.
+    Text masking is best effort: key-based masking of structured data is the primary guard.
+  - An n8n expression that only reads data (`={{ $json.accessToken }}`,
+    `=Bearer {{ $('Get token').item.json.token }}`) stays visible under a secret-named key, so a header can be
+    diagnosed. Any literal in it keeps it masked.
+  - `n8n_create_workflow`, `n8n_update_full_workflow` and `n8n_update_partial_workflow` refuse a payload that holds a
+    `[redacted:...]` marker, so a masked read cannot overwrite the real value.
+  - Strings are masked as data when they hold a JSON object or array (up to 100 KB; for example a serialized
+    `jsonHeaders`), and the credentials of a URL (`https://user:password@host`) become `[redacted:secret]`. Data nested
+    deeper than 200 levels is replaced by `[redacted:depth]` instead of being returned as is. With redaction active,
+    `pinData` and `staticData` inside a workflow also get the personal data rules.
+  - Operator patterns run over windows of 2048 characters with a 256 overlap (linear cost, no hard cut at 20000
+    characters); the detector also rejects an alternation inside a repeated group such as `(a|aa)+`. A secret longer
+    than the overlap that crosses a window boundary may not be matched.
+  - Final secrets filter on **every** tool response and every error message (execution, workflow, `search`, `retry`,
+    fork tools, text of `CallToolResult`): tokens, Bearer values and URL credentials never leave unmasked. It masks
+    secrets only; personal data stays limited to the tools above. Documentation tools (`tools_documentation`,
+    `search_nodes`, `get_node`, ...) get the string rules only, so field names such as `token` are not rewritten.
+- **`n8n_community_packages`** (read-only, fork tool): lists `{name, installedVersion, nodes}` of the installed community
+  packages from `GET /community-packages` (API key scope `communityPackage:list`, n8n 3.x) through the new
+  `N8nApiClient.listCommunityPackages()`. Author names and emails are dropped in the client. A 403 is reported as a missing
+  scope and a 404 as "not available on this n8n"; nothing is simulated. Tenant-aware through the instance context.
+- **`chatwoot_doctor`** now reads that list: `chatwootNode` gets `installationVerified: true`, `installed`,
+  `installedVersion` and `versionMatchesCatalog`, and an advisory is added when the package is missing or differs from
+  `catalogVersion`. When the list cannot be read the old behaviour stays (`installationVerified: false`) and `note` and
+  `packagesCheck` say why. The Chatwoot URL in the report no longer carries credentials or a query string.
+- **`n8n_workflow_static_data`** (read-only, fork tool): `action=list` returns the first-level keys of a workflow's
+  `staticData` with type and approximate bytes (never values); `action=get` returns one key, masked with the same rules
+  as `n8n_executions` (secrets always, personal data with `redact: true` or `N8N_MCP_REDACT`) and capped by `maxBytes`
+  (default 20000; larger values come back as a truncated preview, cut after masking). `__proto__`, `constructor` and
+  `prototype` are rejected and inherited properties are never read. The value is masked under its key, so
+  `{apiToken: "..."}` is masked by the key name. **Clearing staticData is deliberately not
+  implemented**: the public API has no optimistic locking on `PUT /workflows/{id}` (`versionId` is read-only) and
+  running executions rewrite staticData, so a delete from here could overwrite concurrent changes.
+- **Skill `n8n-execution-diagnosis`** (read-only): from a workflow id, a business id (for example a Chatwoot conversation
+  id) and a time, find the execution with `n8n_executions action=search` in a narrow window, read it with `mode=error` or
+  `filtered` and `redact: true`, and report node, error and cause without personal data. Pairs with the Chatwoot MCP
+  diagnosis skill, which ends with the conversation id and message time. Lists what not to do (no retry, edit,
+  activate, delete). `using-n8n-mcp-skills`, `n8n-mcp-tools-expert` and `n8n-error-handling` mention the new tools.
+  Note: `npm run sync:skills` clears `data/skills/` and copies the upstream n8n-skills pack, which would drop this
+  skill and the edits above; re-apply them after a sync.
+- Tests in `tests/unit/mcp/fork/` and `tests/unit/services/fork/`, including one that fails if a tool of `tools.ts` or
+  `tools-n8n-manager.ts` lacks annotations or declares itself harmless while it can delete, run or change something,
+  and one that reads the Read-Only recipes in the README, `docs/HTTP_DEPLOYMENT.md` and `.env.example` and fails if
+  they miss a destructive operation.
+
+### Changed
+
+- **MCP annotations completed** on every tool of `tools.ts` and `tools-n8n-manager.ts` (`readOnlyHint`,
+  `destructiveHint`, `idempotentHint`, `openWorldHint`, all explicit). `destructiveHint: true` now also on
+  `n8n_update_full_workflow`, `n8n_update_partial_workflow`, `n8n_autofix_workflow` and `n8n_manage_credentials`
+  (they change workflows that may be active or replace secrets); the catalog tools are `openWorldHint: false`.
+  The tools the fork adds itself are covered too (`tool-annotations.test.ts` reads `getForkAdditionalTools()`):
+  `n8n_skills`, `chatwoot_doctor`, `n8n_community_packages` and `n8n_workflow_static_data` are read-only;
+  `n8n_login` and `n8n_create_folder` write but only add (not destructive); `n8n_move_workflow` writes but only changes a
+  workflow's folder (organisation metadata, reversible, active state and running executions untouched), so it is not
+  destructive and is idempotent.
+- **Read-only deployment, fork writers**: the `DISABLED_TOOLS` recipe in the README and `docs/HTTP_DEPLOYMENT.md` now
+  also lists `n8n_login,n8n_create_folder,n8n_move_workflow`. A test reads both recipes and fails if a fork tool that is
+  not read-only is missing, and another checks that `DISABLED_TOOLS` hides and blocks the fork tools.
+- **No leaks from the fork tools**: `n8n_move_workflow` returns a summary (id, name, active, folder) instead of the whole
+  workflow the REST API answers with; `n8n_create_folder` output and the error messages of the REST tools go through the
+  secret masking of `redact.ts`.
+- **Read-only deployment**: `retry` joins `delete` in `DESTRUCTIVE_TOOL_OPERATIONS` for `n8n_executions`, so the
+  recipe is `n8n_executions:delete,retry;...`. README, `docs/HTTP_DEPLOYMENT.md`, `docs/SECURITY_HARDENING.md` and
+  `.env.example` carry the full recipe, and `.env.example` documents the masking variables.
+- `executeTool` now delegates to a private `executeToolUnguarded`, so the masking applies to every transport.
+- The unknown-action hints for `n8n_executions` no longer call `search` and `retry` unsupported.
+
 ## [Unreleased] - n8n 3.4 catalog
 
 ### Changed

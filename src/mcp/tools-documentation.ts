@@ -174,6 +174,8 @@ Inform the user to check their n8n version matches or is compatible with the sup
 - n8n_manage_agents - Manage n8n Agents through n8n's instance-level MCP server (requires N8N_MCP_ACCESS_TOKEN, n8n 2.34+)
 - n8n_explore_node_resources - Resolve dynamic dropdown/resource-locator options (Slack channels, Google Sheets tabs, etc.) using a real credential (requires N8N_MCP_ACCESS_TOKEN)
 - n8n_list_catalog - List instance-level projects or tags, with an official-MCP fallback when team projects need it
+- n8n_community_packages - List installed community packages with version and nodes (read-only, fork)
+- n8n_workflow_static_data - Read a workflow's staticData: list keys/sizes or get one masked key (read-only, fork; no delete on purpose)
 
 ## Performance Characteristics
 - Instant (<10ms): search_nodes, get_node (minimal/standard)

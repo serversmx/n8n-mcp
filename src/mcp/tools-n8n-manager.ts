@@ -1,5 +1,6 @@
 import { ToolDefinition } from '../types';
 import { AGENT_ACTIONS, DESTRUCTIVE_AGENT_ACTIONS } from './agents-action-map';
+import { SEARCH_DEFAULT_MAX_SCANNED, SEARCH_MAX_SCANNED } from './fork/execution-search';
 
 /**
  * n8n Management Tools
@@ -95,6 +96,7 @@ export const n8nManagementTools: ToolDefinition[] = [
       title: 'Create Workflow',
       readOnlyHint: false,
       destructiveHint: false,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
@@ -114,6 +116,10 @@ export const n8nManagementTools: ToolDefinition[] = [
           default: 'full',
           description: 'Detail level: full=draft + metadata (activeVersionId pointer kept, heavy activeVersion payload stripped), details=full+execution stats, active=published graph (errors if workflow has no live version), structure=nodes/connections topology, filtered=full config of only the nodes listed in nodeNames, minimal=metadata only'
         },
+        redact: {
+          type: 'boolean',
+          description: 'Mask webhook routes (parameters.path of webhook nodes, webhookId) and the patterns in N8N_MCP_REDACT_PATTERNS in the response. Secrets (tokens, keys, authentication headers) are always masked. The server default comes from N8N_MCP_REDACT; with N8N_MCP_REDACT=always this cannot be turned off. Masked values are written as [redacted:...] and cannot be written back to n8n.'
+        },
         nodeNames: {
           type: 'array',
           items: { type: 'string' },
@@ -126,6 +132,7 @@ export const n8nManagementTools: ToolDefinition[] = [
     annotations: {
       title: 'Get Workflow',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
       openWorldHint: true,
     },
@@ -191,7 +198,8 @@ export const n8nManagementTools: ToolDefinition[] = [
     annotations: {
       title: 'Update Full Workflow',
       readOnlyHint: false,
-      destructiveHint: false,
+      // Replaces the whole definition, and the workflow may be active.
+      destructiveHint: true,
       idempotentHint: true,
       openWorldHint: true,
     },
@@ -229,7 +237,8 @@ export const n8nManagementTools: ToolDefinition[] = [
     annotations: {
       title: 'Update Partial Workflow',
       readOnlyHint: false,
-      destructiveHint: false,
+      // Operations can remove nodes and connections, and activate or deactivate the workflow.
+      destructiveHint: true,
       idempotentHint: true,
       openWorldHint: true,
     },
@@ -251,6 +260,7 @@ export const n8nManagementTools: ToolDefinition[] = [
       title: 'Delete Workflow',
       readOnlyHint: false,
       destructiveHint: true,
+      idempotentHint: true,
       openWorldHint: true,
     },
   },
@@ -290,6 +300,7 @@ export const n8nManagementTools: ToolDefinition[] = [
     annotations: {
       title: 'List Workflows',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
       openWorldHint: true,
     },
@@ -333,6 +344,7 @@ export const n8nManagementTools: ToolDefinition[] = [
     annotations: {
       title: 'Validate Workflow',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
       openWorldHint: true,
     },
@@ -374,7 +386,8 @@ export const n8nManagementTools: ToolDefinition[] = [
     annotations: {
       title: 'Autofix Workflow',
       readOnlyHint: false,
-      destructiveHint: false,
+      // applyFixes rewrites the workflow (preview mode does not).
+      destructiveHint: true,
       idempotentHint: true,
       openWorldHint: true,
     },
@@ -469,25 +482,26 @@ export const n8nManagementTools: ToolDefinition[] = [
       // Running a workflow has the workflow's own side effects; n8n marks its
       // execute_workflow / test_workflow tools destructive for the same reason.
       destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
   {
     name: 'n8n_executions',
-    description: `Manage workflow executions: get details, list, or delete. Use action='get' with id for execution details, action='list' (the default) for listing executions, action='delete' to remove execution record.`,
+    description: `Manage workflow executions: get details, list, search by trigger input, retry, or delete. action='get' with id reads one execution, action='list' (the default) lists them (filter by workflowId, status, startedAfter/startedBefore), action='search' finds the executions of one workflow whose trigger input holds a value (matchPath + matchValue, e.g. a conversation id) and returns metadata only, action='retry' runs an execution again (a real run: it can message customers again), action='delete' removes an execution record. Tokens, keys and authentication headers are always masked; redact=true also masks personal data.`,
     inputSchema: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
-          enum: ['get', 'list', 'delete'],
+          enum: ['get', 'list', 'search', 'retry', 'delete'],
           default: 'list',
-          description: 'Operation: get=get execution details, list=list executions (default), delete=delete execution'
+          description: 'Operation: get=get execution details, list=list executions (default), search=find executions by trigger input value, retry=run an execution again, delete=delete execution'
         },
-        // For action='get' and action='delete'
+        // For action='get', 'retry' and 'delete'
         id: {
           type: 'string',
-          description: 'Execution ID. Required for action=delete; for action=get, omitting it lists executions instead'
+          description: 'Execution ID. Required for action=delete and action=retry; for action=get, omitting it lists executions instead'
         },
         // For action='get' - detail level
         mode: {
@@ -525,7 +539,11 @@ export const n8nManagementTools: ToolDefinition[] = [
           type: 'boolean',
           description: 'For action=get with mode=error: fetch workflow for accurate upstream detection (default: true)'
         },
-        // For action='list'
+        redact: {
+          type: 'boolean',
+          description: 'For action=get and action=list with data: mask personal data (emails, phones, card numbers, CLABE, values under keys such as phone or email), webhook routes and the patterns in N8N_MCP_REDACT_PATTERNS. Secrets (tokens, keys, authentication headers) are always masked. The server default comes from N8N_MCP_REDACT; with N8N_MCP_REDACT=always this cannot be turned off.'
+        },
+        // For action='list' and action='search'
         limit: {
           type: 'number',
           description: 'For action=list: number of executions to return (1-100, default: 100)'
@@ -536,7 +554,7 @@ export const n8nManagementTools: ToolDefinition[] = [
         },
         workflowId: {
           type: 'string',
-          description: 'For action=list: filter by workflow ID'
+          description: 'For action=list: filter by workflow ID. Required for action=search'
         },
         projectId: {
           type: 'string',
@@ -545,18 +563,46 @@ export const n8nManagementTools: ToolDefinition[] = [
         status: {
           type: 'string',
           enum: ['success', 'error', 'waiting'],
-          description: 'For action=list: filter by execution status'
+          description: 'For action=list and action=search: filter by execution status'
         },
         includeData: {
           type: 'boolean',
           description: 'For action=list: include execution data (default: false)'
+        },
+        startedAfter: {
+          type: 'string',
+          description: 'For action=list and action=search: only executions that started at or after this ISO 8601 date or date-time (e.g. 2026-12-03T14:00:00Z; without a zone it is read as UTC). Must not be later than startedBefore. For search, when both bounds are missing the last 24 hours are searched.'
+        },
+        startedBefore: {
+          type: 'string',
+          description: 'For action=list and action=search: only executions that started before this ISO 8601 date or date-time'
+        },
+        // For action='search'
+        matchPath: {
+          type: 'string',
+          description: "For action=search (required): dotted path into the JSON of the first item the trigger node produced, e.g. 'body.conversation.id' or 'items.0.id'. __proto__, constructor and prototype are rejected."
+        },
+        matchValue: {
+          type: 'string',
+          description: 'For action=search (required): the value to find, compared as a string (12345 equals "12345")'
+        },
+        maxScanned: {
+          type: 'number',
+          description: `For action=search: how many executions to read at most (default ${SEARCH_DEFAULT_MAX_SCANNED}, max ${SEARCH_MAX_SCANNED}). The response says when the cap was reached; narrow the date range then.`
+        },
+        // For action='retry'
+        loadWorkflow: {
+          type: 'boolean',
+          description: 'For action=retry: run the currently saved workflow instead of the one stored with the execution'
         }
       }
     },
     annotations: {
       title: 'Manage Executions',
       readOnlyHint: false,
+      // delete removes records; retry runs the workflow again and can message customers again.
       destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
@@ -599,6 +645,7 @@ export const n8nManagementTools: ToolDefinition[] = [
       title: 'Manage Evaluation Test Runs',
       readOnlyHint: false,
       destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
@@ -625,6 +672,7 @@ export const n8nManagementTools: ToolDefinition[] = [
     annotations: {
       title: 'Health Check',
       readOnlyHint: true,
+      destructiveHint: false,
       idempotentHint: true,
       openWorldHint: true,
     },
@@ -711,6 +759,7 @@ Two sources:
       title: 'Workflow Versions',
       readOnlyHint: false,
       destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
@@ -751,7 +800,9 @@ Two sources:
     annotations: {
       title: 'Deploy Template',
       readOnlyHint: false,
+      // Only creates a new workflow.
       destructiveHint: false,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
@@ -816,6 +867,7 @@ Two sources:
       title: 'Manage Data Tables',
       readOnlyHint: false,
       destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
@@ -859,6 +911,7 @@ Two sources:
       title: 'Manage Workflow Folders',
       readOnlyHint: false,
       destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
@@ -891,6 +944,7 @@ Two sources:
       title: 'Manage Variables',
       readOnlyHint: false,
       destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
@@ -914,7 +968,9 @@ Two sources:
     annotations: {
       title: 'Manage Credentials',
       readOnlyHint: false,
-      destructiveHint: false,
+      // update replaces secrets and delete removes a credential workflows may depend on.
+      destructiveHint: true,
+      idempotentHint: false,
       openWorldHint: true,
     },
   },
@@ -970,7 +1026,7 @@ Two sources:
       },
       required: ['action'],
     },
-    annotations: { title: 'Manage n8n Agents', readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    annotations: { title: 'Manage n8n Agents', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   },
   {
     name: 'n8n_explore_node_resources',
@@ -991,7 +1047,7 @@ Two sources:
       },
       required: ['nodeType', 'version', 'methodName', 'methodType', 'credentialType', 'credentialId'],
     },
-    annotations: { title: 'Explore Node Resources', readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+    annotations: { title: 'Explore Node Resources', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
     name: 'n8n_list_catalog',
@@ -1005,7 +1061,7 @@ Two sources:
       },
       required: ['kind'],
     },
-    annotations: { title: 'List Catalog', readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+    annotations: { title: 'List Catalog', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
 ];
 
@@ -1054,7 +1110,8 @@ export const ENTERPRISE_TOOLS: readonly string[] = ['n8n_manage_variables'];
  * keep gating the remaining read paths. Values are lowercase to match parsing.
  */
 export const DESTRUCTIVE_TOOL_OPERATIONS: Record<string, Set<string>> = {
-  'n8n_executions': new Set(['delete']),
+  // search is a read; retry runs the workflow again for real (it can message a customer twice).
+  'n8n_executions': new Set(['delete', 'retry']),
   // Every method that runs the workflow; prepare is the read path. `auto`
   // resolves to `trigger`, so it runs the workflow too. `expose` is virtual: it
   // is not a `method` value but the consent write behind `exposeToMcp: true`.

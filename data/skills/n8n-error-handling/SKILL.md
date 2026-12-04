@@ -214,7 +214,7 @@ Two traps worth flagging up front:
 | Toggle other **workflow settings** (Save Execution Data, timezone, timeout, caller policy) | UI only. `n8n_update_partial_workflow` has `updateSettings`, but the error-workflow assignment is not reliably exposed — confirm in the UI. |
 | Enable instance-wide error logging (Sentry, server logs) | Instance config, outside n8n workflows entirely. |
 
-What the MCP **can** do: build the error workflow, set `onError`/`retryOnFail` on nodes (`updateNode`/`patchNodeField`), wire error outputs (`addConnection` with `sourceIndex: 1`), validate (`validate_workflow`, `n8n_validate_workflow`), auto-fix common issues (`n8n_autofix_workflow`), test (`n8n_test_workflow`), and inspect failures (`n8n_executions`).
+What the MCP **can** do: build the error workflow, set `onError`/`retryOnFail` on nodes (`updateNode`/`patchNodeField`), wire error outputs (`addConnection` with `sourceIndex: 1`), validate (`validate_workflow`, `n8n_validate_workflow`), auto-fix common issues (`n8n_autofix_workflow`), test (`n8n_test_workflow`), and inspect failures (`n8n_executions`). To find the failing execution of one customer or conversation, use `n8n_executions({action: "search", ...})` with a time window and read it with `mode: "error", redact: true` (see `n8n-execution-diagnosis`); `n8n_workflow_static_data` shows the state a workflow keeps between runs (read-only).
 
 ---
 
@@ -251,6 +251,7 @@ What the MCP **can** do: build the error workflow, set `onError`/`retryOnFail` o
 
 - **n8n-workflow-patterns** — the webhook/API and scheduled patterns are where error handling lives. Use it for the overall shape; use this skill to harden it.
 - **n8n-node-configuration** — `onError`/`retryOnFail` are node config; NODE_FAMILY_GOTCHAS.md covers the Webhook/Respond response-code traps in depth.
+- **n8n-execution-diagnosis** — after a failure is reported for one customer or conversation: find that execution, read it masked and name the failing node (read-only).
 - **n8n-validation-expert** — the half-wired error output (one of the two steps missing) is a connection/config audit item, not a validation error. This skill is the fix.
 - **n8n-expression-syntax** — the Switch conditions on `$json.error.message` and the alert-message expressions rely on correct `{{ }}` syntax and `$json.error` access.
 - **n8n-code-javascript / n8n-code-python** — if you catch errors *inside* a Code node, decide deliberately: re-throw to use the error output, or handle and continue. Don't return error-shaped data and pretend it succeeded.

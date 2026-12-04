@@ -53,6 +53,7 @@ import {
   getCacheStatistics
 } from '../utils/cache-utils';
 import { processExecution } from '../services/execution-processor';
+import { resolveTimeRange, retryExecution, searchExecutions, toErrorResponse } from './fork/execution-search';
 import { checkNpmVersion, formatVersionMessage, getUpToDate, VersionCheckStatus } from '../utils/npm-version-checker';
 import {
   normalizeMcpJsonValue,
@@ -568,6 +569,8 @@ const listExecutionsSchema = z.object({
   projectId: optionalEmptyAware(z.string()),
   status: optionalEmptyAware(z.enum(['success', 'error', 'waiting'])),
   includeData: z.boolean().optional(),
+  startedAfter: optionalEmptyAware(z.string()),
+  startedBefore: optionalEmptyAware(z.string()),
 });
 
 // Evaluation ids become API path segments; trim and require content so a blank
@@ -2267,6 +2270,8 @@ export async function handleListExecutions(args: unknown, context?: InstanceCont
   try {
     const client = ensureApiConfigured(context);
     const input = listExecutionsSchema.parse(args || {});
+    // serversmx fork: validated ISO 8601 bounds, sent to the API as UTC date-times.
+    const range = resolveTimeRange(input);
     
     const response = await client.listExecutions({
       limit: input.limit || 100,
@@ -2274,7 +2279,8 @@ export async function handleListExecutions(args: unknown, context?: InstanceCont
       workflowId: input.workflowId,
       projectId: input.projectId,
       status: input.status as ExecutionStatus | undefined,
-      includeData: input.includeData || false
+      includeData: input.includeData || false,
+      ...range
     });
     
     return {
@@ -2298,6 +2304,10 @@ export async function handleListExecutions(args: unknown, context?: InstanceCont
       };
     }
     
+    if (error instanceof RangeError) {
+      return toErrorResponse(error);
+    }
+
     if (error instanceof N8nApiError) {
       return {
         success: false,
@@ -2310,6 +2320,24 @@ export async function handleListExecutions(args: unknown, context?: InstanceCont
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error occurred'
     };
+  }
+}
+
+/** serversmx fork: `n8n_executions` action=search. Logic lives in fork/execution-search.ts. */
+export async function handleSearchExecutions(args: unknown, context?: InstanceContext): Promise<McpToolResponse> {
+  try {
+    return await searchExecutions(ensureApiConfigured(context), args);
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
+
+/** serversmx fork: `n8n_executions` action=retry. Logic lives in fork/execution-search.ts. */
+export async function handleRetryExecution(args: unknown, context?: InstanceContext): Promise<McpToolResponse> {
+  try {
+    return await retryExecution(ensureApiConfigured(context), args);
+  } catch (error) {
+    return toErrorResponse(error);
   }
 }
 

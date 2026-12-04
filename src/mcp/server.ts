@@ -29,6 +29,7 @@ import { makeToolsN8nFriendly } from './tools-n8n-friendly';
 import { getWorkflowExampleString } from './workflow-examples';
 import { logger } from '../utils/logger';
 import { hasText, resolveGetNodeAliases, suggestExecutionsAction, withWorkflowIdAlias } from './param-aliases';
+import { assertNoRedactionMarkers, guardToolResponse, maskThrownError } from './fork/response-guard';
 import { installStdioGuard } from '../utils/stdio-guard';
 import { summarizeToolCallArgs } from '../utils/redaction';
 import { NodeRepository } from '../database/node-repository';
@@ -1654,6 +1655,19 @@ export class N8NDocumentationMCPServer {
   }
 
   async executeTool(name: string, args: any): Promise<any> {
+    // serversmx fork: masked reads must not be written back, and what the
+    // execution/workflow tools return is masked (src/mcp/fork/redact.ts).
+    assertNoRedactionMarkers(name, args);
+    let result: any;
+    try {
+      result = await this.executeToolUnguarded(name, args);
+    } catch (error) {
+      throw maskThrownError(error);
+    }
+    return guardToolResponse(name, args, result);
+  }
+
+  private async executeToolUnguarded(name: string, args: any): Promise<any> {
     // Ensure args is an object and validate it
     args = args || {};
 
@@ -1891,13 +1905,20 @@ export class N8NDocumentationMCPServer {
             return n8nHandlers.handleGetExecution(args, this.instanceContext);
           case 'list':
             return n8nHandlers.handleListExecutions(args, this.instanceContext);
+          case 'search':
+            return n8nHandlers.handleSearchExecutions(args, this.instanceContext);
+          case 'retry':
+            if (!hasText(args.id)) {
+              throw new Error('id is required for action=retry');
+            }
+            return n8nHandlers.handleRetryExecution(args, this.instanceContext);
           case 'delete':
             if (!hasText(args.id)) {
               throw new Error('id is required for action=delete');
             }
             return n8nHandlers.handleDeleteExecution(args, this.instanceContext);
           default: {
-            const message = `Unknown action: ${execAction}. Valid actions: get, list, delete.`;
+            const message = `Unknown action: ${execAction}. Valid actions: get, list, search, retry, delete.`;
             const hint = suggestExecutionsAction(execAction);
             throw new Error(hint ? `${message} ${hint}` : message);
           }

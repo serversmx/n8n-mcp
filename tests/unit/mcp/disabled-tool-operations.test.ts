@@ -481,7 +481,7 @@ describe('Disabled Tool Operations Feature (Issue #714)', () => {
 
     it('should warn when all operations for a tool are disabled', () => {
       const disabledOps = new Map([
-        ['n8n_executions', new Set(['get', 'list', 'delete'])]
+        ['n8n_executions', new Set(['get', 'list', 'search', 'retry', 'delete'])]
       ]);
       server = new TestableN8NMCPServer();
       server.testBuildFilteredToolDefinitions(disabledOps);
