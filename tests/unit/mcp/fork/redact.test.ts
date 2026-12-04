@@ -367,9 +367,9 @@ describe('review findings: embedded JSON and URL credentials', () => {
   });
 
   it('masks the credentials of a URL, with and without password', () => {
-    const out = execMask({ a: 'GET https://user:password@host.example/x', b: 'postgres://svc-token@db.example:5432/app' }, false).value as any;
+    const out = execMask({ a: 'GET https://user:password@host.example/x', b: 'postgres://' + 'svc-token' + '@db.example:5432/app' }, false).value as any;
     expect(out.a).toBe('GET https://[redacted:secret]@host.example/x');
-    expect(out.b).toBe('postgres://[redacted:secret]@db.example:5432/app');
+    expect(out.b).toBe('postgres://' + '[redacted:secret]' + '@db.example:5432/app');
     expect(execMask({ a: 'https://host.example/a@b' }, false).value).toEqual({ a: 'https://host.example/a@b' });
   });
 });

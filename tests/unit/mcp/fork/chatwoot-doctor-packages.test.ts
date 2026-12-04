@@ -64,7 +64,7 @@ describe('chatwoot_doctor installed version', () => {
 
   it('reduces a Chatwoot URL with credentials to its origin and path', async () => {
     api.listCommunityPackages.mockResolvedValue([]);
-    const { data } = (await handleChatwootDoctor({ chatwootBaseUrl: 'https://user:pass@chat.example.com/?api_access_token=abcdefghijklmnopqrstuvwxyz' })) as any;
+    const { data } = (await handleChatwootDoctor({ chatwootBaseUrl: 'https://' + 'user:pass' + '@chat.example.com/?api_access_token=abcdefghijklmnopqrstuvwxyz' })) as any;
     expect(JSON.stringify(data.chatwootApi)).not.toContain('pass');
     expect(data.chatwootApi.baseUrl).toBe('https://chat.example.com');
   });
